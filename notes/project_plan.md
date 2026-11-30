@@ -207,15 +207,15 @@ Skrypt `scripts/eda.py` generujący wykresy do `docs/outline/figures/` i tabele 
 
 ### Etap 3. Konspekt (kamień milowy 1)
 
-Branch: `feature/outline`. Pliki: `docs/outline/outline.tex`, `docs/outline/references.bib`.
+Branch: `feature/outline`. Pliki: `docs/outline/outline.tex`, `docs/outline/references.bib`, `docs/outline/outline.pdf` (kompilacja lokalna: `latexmk -pdf` w `docs/outline/`).
 
-- [ ] [W] Opis problemu zrozumiały dla osoby, która nie zna treści zadania (co przewidujemy, okno `I I I X O`, miary sukcesu).
-- [ ] [W] Opis danych i wnioski z EDA (wybrane wykresy).
-- [ ] [W] Przygotowanie danych: agregacja dzienna, podział chronologiczny, unikanie przecieków.
-- [ ] [W] Hipotezy badawcze obejmujące wszystkie wymagane obszary (projekt hipotez w sekcji 5).
-- [ ] [W] Plan badań: lista serii eksperymentów, konfiguracja bazowa, protokół (sekcja 6), metryki.
-- [ ] [W] Architektura programu: moduły i przepływ danych (sekcja 3).
-- [ ] [W] Bibliografia z odwołaniami w tekście (bez pozycji wiszących).
+- [x] [W] Opis problemu zrozumiały dla osoby, która nie zna treści zadania (co przewidujemy, okno `I I I X O`, miary sukcesu).
+- [x] [W] Opis danych i wnioski z EDA (wybrane wykresy).
+- [x] [W] Przygotowanie danych: agregacja dzienna, podział chronologiczny, unikanie przecieków.
+- [x] [W] Hipotezy badawcze obejmujące wszystkie wymagane obszary (sekcja 5).
+- [x] [W] Plan badań: lista serii eksperymentów, konfiguracja bazowa, protokół (sekcja 6), metryki.
+- [x] [W] Architektura programu: moduły i przepływ danych (sekcja 3).
+- [x] [W] Bibliografia z odwołaniami w tekście (bez pozycji wiszących).
 
 ### Etap 4. Okna czasowe, podział i kodowanie cech
 
@@ -250,8 +250,8 @@ Wszystkie statystyki (średnie, odchylenia, min, max) liczone wyłącznie na zbi
   - `blocks` - tensor [3 dni x cechy] dla modelu z blokami o wspólnych wagach.
 - [ ] [W] Kodowanie celu temperatury:
   - wartość bezwzględna, standaryzowana globalnie,
-  - [Z] różnica względem średniej temperatury ostatniego dnia wejściowego (delta),
-  - [Z] standaryzacja per miasto.
+  - różnica względem średniej temperatury ostatniego dnia wejściowego (delta),
+  - standaryzacja per miasto.
   Każde kodowanie ma funkcję odwrotną, a metryki liczymy zawsze w stopniach C.
 - [ ] [W] Kodowanie celu wiatru: binarne {0, 1}.
 - [ ] [O] Alternatywny cel wiatru: regresja maksymalnej prędkości wiatru, a predykcja użyta jako wynik (score) do AUC.
@@ -292,8 +292,8 @@ Zasady: sieć składamy samodzielnie z `nn.Linear`, przepływ sygnału w `forwar
 - [ ] [W] `MLP`: konfigurowalna lista rozmiarów warstw ukrytych (również pusta, czyli model liniowy), funkcja aktywacji (ReLU, tanh, sigmoid), jedno wyjście. Dla wiatru wyjście to logit (sigmoid jest stosowany w funkcji kosztu `BCEWithLogits` dla stabilności numerycznej i przy predykcji).
 - [ ] [W] Inicjalizacja wag wybierana w konfiguracji: domyślna PyTorch, Xavier (Glorot), He (Kaiming), rozkład normalny o zadanym odchyleniu. Biasy zerowe.
 - [ ] [W] `DayBlockMLP` (uwspólnianie wag i niepełne połączenia): wspólny enkoder (mały MLP) stosowany osobno do każdego z 3 dni, sklejenie wyjść enkoderów z cechami statycznymi (miasto, data) i głowica MLP.
-- [ ] [O] `MultiTaskMLP`: wspólny tułów + dwie głowice (temperatura - wyjście liniowe, wiatr - logit). Koszt: $L = L_{temp} + \lambda \cdot L_{wind}$.
-- [ ] [O] Model dwuetapowy z dniem pośrednim: model A przewiduje cechy dnia `X` (np. średnią temperaturę, maksymalny wiatr) z dni `I`, model B dostaje dni `I` + predykcję dla `X` i przewiduje `O`. Warianty:
+- [ ] [W] `MultiTaskMLP`: wspólny tułów + dwie głowice (temperatura - wyjście liniowe, wiatr - logit). Koszt: $L = L_{temp} + \lambda \cdot L_{wind}$.
+- [ ] [W] Model dwuetapowy z dniem pośrednim: model A przewiduje cechy dnia `X` (np. średnią temperaturę, maksymalny wiatr) z dni `I`, model B dostaje dni `I` + predykcję dla `X` i przewiduje `O`. Warianty:
   - A uczony osobno, potem zamrożony, B uczony na predykcjach A (nie na prawdziwych wartościach `X`, żeby uniknąć niezgodności między uczeniem a testem),
   - A i B uczone razem (koszt na `X` i na `O`),
   - prawdziwe wartości `X` jako wejście tylko w celach diagnostycznych (górne ograniczenie, wyraźnie opisane w raporcie jako niedozwolone w docelowym rozwiązaniu).
@@ -308,7 +308,7 @@ Branch: `feature/training-loop`.
 
 - [ ] [W] Regresja: MSE, MAE, Huber (parametr $\delta$ podawany w stopniach C i przeliczany na jednostki znormalizowanego celu).
 - [ ] [W] Klasyfikacja: BCE (z logitów).
-- [ ] [Z] BCE z wagą klasy pozytywnej (`pos_weight`).
+- [ ] [O] BCE z wagą klasy pozytywnej (`pos_weight`).
 
 **`training.py`**
 
@@ -358,21 +358,23 @@ Każda seria: plik `configs/experiments/eNN_<nazwa>.toml`, uruchomienie, tabela 
 | Seria | Opis i warianty | Hipoteza | Priorytet | Wyniki częściowe |
 | --- | --- | --- | --- | --- |
 | E00 | Baseline'y (persistence, klimatologia, model liniowy / logistyczny) | punkt odniesienia | [W] | tak |
-| E01 | Funkcje aktywacji: ReLU, tanh, sigmoid (z inicjalizacją dopasowaną do aktywacji) | H8 | [W] | tak |
-| E02 | Funkcje kosztu (temperatura): MSE, MAE, Huber dla kilku wartości $\delta$ | H4 | [W] | tak |
-| E03 | Funkcje kosztu (wiatr): BCE vs BCE z `pos_weight` | H5 | [O] | |
-| E04 | Normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto | H1 | [W] | tak |
-| E05 | Kodowanie miasta: brak, one-hot, współrzędne geograficzne | H2 | [Z] | |
-| E06 | Kodowanie celu temperatury: wartość bezwzględna, delta, standaryzacja per miasto; dla wiatru [O]: klasyfikacja vs regresja prędkości | H3 | [Z] | |
-| E07 | Architektura: liczba warstw ukrytych 0 - 4, liczba neuronów 16 - 256 (siatka ograniczona do sensownych kombinacji) | H6 | [W] | |
-| E08 | Inicjalizacja wag: domyślna, Xavier, He, mała i duża wariancja rozkładu normalnego | H9 | [Z] | |
-| E09 | Agregacja okna: `flatten`, `stats`, `stats_last`, `blocks` (`DayBlockMLP`, wspólne wagi) | H7, H10 | [W] | |
-| E10 | Optymalizatory: SGD, SGD z momentum, Adam, kilka wartości lr | H13 | [Z] | |
-| E11 | Dzień pośredni `X`: bez, model dwuetapowy (A zamrożony), uczenie łączne, wariant diagnostyczny z prawdziwym `X` | H11 | [O] | |
-| E12 | Multitask vs osobne modele, kilka wartości $\lambda$ | H12 | [O] | |
-| E13 | Ablacja cech wejściowych (np. bez wilgotności / ciśnienia / kierunku wiatru / opisu pogody) | - | [O] | |
-| E14 | Cechy z innych miast | - | [O] | |
-| E15 | Powtarzalność: konfiguracja bazowa dla 10+ seedów, rozkład wyników; [O] osobny wpływ seeda inicjalizacji wag i seeda kolejności mini-batchy | H14 | [W] | |
+| E01 | Funkcje kosztu (temperatura): MSE, MAE, Huber dla kilku wartości $\delta$ | H4 | [W] | tak |
+| E02 | Normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto | H1 | [W] | tak |
+| E03 | Kodowanie miasta: brak, one-hot, współrzędne geograficzne | H2 | [W] | |
+| E04 | Kodowanie celu temperatury: wartość bezwzględna, delta, standaryzacja per miasto; dla wiatru [O]: klasyfikacja vs regresja prędkości | H3 | [W] | tak |
+| E05 | Agregacja okna: `flatten`, `stats`, `stats_last`, `blocks` (`DayBlockMLP`, wspólne wagi) | H5, H6 | [W] | |
+| E06 | Dzień pośredni `X`: bez, model dwuetapowy (A zamrożony), uczenie łączne, wariant diagnostyczny z prawdziwym `X` | H7 | [W] | |
+| E07 | Multitask vs osobne modele, kilka wartości $\lambda$ | H8 | [W] | |
+| E08 | Powtarzalność: konfiguracja bazowa dla 10+ seedów, rozkład wyników; [O] osobny wpływ seeda inicjalizacji wag i seeda kolejności mini-batchy | H9 | [W] | |
+| E09 | Funkcje aktywacji: ReLU, tanh, sigmoid (z inicjalizacją dopasowaną do aktywacji) | HO5 | [O] | |
+| E10 | Funkcje kosztu (wiatr): BCE vs BCE z `pos_weight` | HO1 | [O] | |
+| E11 | Architektura: liczba warstw ukrytych 0 - 4, liczba neuronów 16 - 256 (siatka ograniczona do sensownych kombinacji) | HO2 | [O] | |
+| E12 | Inicjalizacja wag: domyślna, Xavier, He, mała i duża wariancja rozkładu normalnego | HO3 | [O] | |
+| E13 | Optymalizatory: SGD, SGD z momentum, Adam, kilka wartości lr | HO4 | [O] | |
+| E14 | Ablacja cech wejściowych (np. bez wilgotności / ciśnienia / kierunku wiatru / opisu pogody) | - | [O] | |
+| E15 | Cechy z innych miast | - | [O] | |
+
+Serie E00 - E08 odpowiadają hipotezom z konspektu. Serie E09 - E15 są opcjonalne (hipotezy dodatkowe z sekcji 5) i wykonujemy je tylko wtedy, gdy starczy czasu. Każdą wykonaną serię opisujemy w raporcie.
 
 - [ ] E00
 - [ ] E01
@@ -435,9 +437,11 @@ Branch: `feature/presentation`. Plik: `docs/presentation/presentation.tex` (Beam
 
 ---
 
-## 5. Projekt hipotez badawczych (do konspektu)
+## 5. Hipotezy badawcze
 
-Hipotezy są wstępne i mogą zostać doprecyzowane po EDA.
+Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfikowane w seriach E00 - E08. Hipotezy dodatkowe HO1 - HO5 są opcjonalne: nie ma ich w konspekcie, a ich serie (E09 - E13) wykonujemy tylko wtedy, gdy starczy czasu. Nie wszystkie obszary wymogów badawczych z polecenia są obowiązkowe. Funkcje aktywacji i większość pytań o architekturę sieci zostały odsunięte, bo były już badane w innym projekcie.
+
+### Hipotezy główne (konspekt)
 
 **Kodowanie danych wejściowych i wyjściowych**
 
@@ -447,32 +451,32 @@ Hipotezy są wstępne i mogą zostać doprecyzowane po EDA.
 
 **Miary błędu**
 
-- **H4.** Uczenie z funkcją Hubera lub MAE daje wyższy odsetek trafień ($|e| \leq 2$) niż MSE, ponieważ jest mniej wrażliwe na wartości odstające i lepiej odpowiada mierze trafień, kosztem nieco wyższego RMSE.
-- **H5.** Ważenie klasy pozytywnej w BCE nie zmienia istotnie AUC (AUC nie zależy od progu), ale zmienia rozkład przewidywanych prawdopodobieństw.
+- **H4.** Uczenie z funkcją Hubera lub MAE daje wyższy odsetek trafień ($\lvert e \rvert \leq 2$) niż MSE, ponieważ jest mniej wrażliwe na wartości odstające i lepiej odpowiada mierze trafień, kosztem nieco wyższego RMSE.
 
 **Architektura sieci**
 
-- **H6.** MLP z 1 - 2 warstwami ukrytymi istotnie przewyższa model liniowy, a dalsze zwiększanie głębokości nie daje istotnej poprawy przy dostępnej liczbie przykładów.
-- **H7.** Model z blokami dni o wspólnych wagach osiąga wynik porównywalny lub lepszy niż MLP na spłaszczonym wejściu, przy mniejszej liczbie parametrów.
-- **H9.** Inicjalizacja dopasowana do funkcji aktywacji (He dla ReLU, Xavier dla tanh i sigmoid) przyspiesza zbieżność, a zbyt duża wariancja wag początkowych pogarsza uczenie.
-- **H13.** Adam zbiega szybciej niż SGD, a SGD z momentum przy dobrze dobranym współczynniku uczenia osiąga podobny wynik końcowy.
-
-**Funkcje aktywacji**
-
-- **H8.** ReLU i tanh uczą się szybciej i osiągają lepsze wyniki niż sigmoid (zanikanie gradientu i brak wyśrodkowania wyjść sigmoidu wokół zera).
+- **H5.** Model z blokami dni o wspólnych wagach osiąga wynik porównywalny lub lepszy niż MLP na spłaszczonym wejściu, przy mniejszej liczbie parametrów.
 
 **Agregacja danych wejściowych**
 
-- **H10.** Agregacja statystyczna okna (średnia, min, max, trend) zmniejsza liczbę wejść bez istotnej utraty jakości, a połączenie statystyk z pełnymi cechami ostatniego dnia daje najlepszy wynik spośród wariantów agregacji.
+- **H6.** Agregacja statystyczna okna (średnia, min, max, trend) zmniejsza liczbę wejść bez istotnej utraty jakości, a połączenie statystyk z pełnymi cechami ostatniego dnia daje najlepszy wynik spośród wariantów agregacji.
 
 **Dzień pośredni**
 
-- **H11.** Wykorzystanie predykcji dla dnia `X` jako dodatkowego wejścia nie poprawia istotnie predykcji dnia `O`, ponieważ predykcja `X` jest funkcją tych samych danych wejściowych. Wariant diagnostyczny z prawdziwymi wartościami `X` pokazuje górne ograniczenie możliwej poprawy.
+- **H7.** Wykorzystanie predykcji dla dnia `X` jako dodatkowego wejścia nie poprawia istotnie predykcji dnia `O`, ponieważ predykcja `X` jest funkcją tych samych danych wejściowych. Wariant diagnostyczny z prawdziwymi wartościami `X` pokazuje górne ograniczenie możliwej poprawy.
 
 **Pozostałe**
 
-- **H12.** Wspólny model dla obu zadań (multitask) daje wyniki porównywalne z osobnymi modelami, a dla wiatru może je poprawić dzięki wspólnej reprezentacji.
-- **H14.** Rozrzut wyników między seedami jest mniejszy niż różnice między najlepszymi i najgorszymi wariantami w seriach E01 - E09, więc wnioski z porównań są wiarygodne.
+- **H8.** Wspólny model dla obu zadań (multitask) daje wyniki porównywalne z osobnymi modelami, a dla wiatru może je poprawić dzięki wspólnej reprezentacji.
+- **H9.** Rozrzut wyników między seedami jest mniejszy niż różnice między najlepszymi i najgorszymi wariantami w seriach E01 - E07, więc wnioski z porównań są wiarygodne.
+
+### Hipotezy dodatkowe (opcjonalne)
+
+- **HO1.** Ważenie klasy pozytywnej w BCE nie zmienia istotnie AUC (AUC nie zależy od progu), ale zmienia rozkład przewidywanych prawdopodobieństw.
+- **HO2.** MLP z 1 - 2 warstwami ukrytymi istotnie przewyższa model liniowy, a dalsze zwiększanie głębokości nie daje istotnej poprawy przy dostępnej liczbie przykładów.
+- **HO3.** Inicjalizacja dopasowana do funkcji aktywacji (He dla ReLU, Xavier dla tanh i sigmoid) przyspiesza zbieżność, a zbyt duża wariancja wag początkowych pogarsza uczenie.
+- **HO4.** Adam zbiega szybciej niż SGD, a SGD z momentum przy dobrze dobranym współczynniku uczenia osiąga podobny wynik końcowy.
+- **HO5.** ReLU i tanh uczą się szybciej i osiągają lepsze wyniki niż sigmoid (zanikanie gradientu i brak wyśrodkowania wyjść sigmoidu wokół zera).
 
 ---
 
@@ -524,6 +528,7 @@ Hipotezy są wstępne i mogą zostać doprecyzowane po EDA.
 - [ ] Ostateczny podział train / val (proponowany: val = 12.2015 - 11.2016).
 - [ ] Liczba seedów (proponowane: 5, w E15 co najmniej 10).
 - [ ] Czy uwzględniamy opis pogody (`weather_description`) jako cechę i jak grupujemy kategorie.
-- [ ] Sposób kompilacji LaTeX (lokalnie, np. MiKTeX / TeX Live + `latexmk`, czy Overleaf).
+- [x] Sposób kompilacji LaTeX (lokalnie: MiKTeX + `latexmk`, `pdflatex`, `biber`; PDF commitowany do repozytorium).
 - [ ] Terminy kamieni milowych.
-- [ ] Źródło zbioru danych do bibliografii (do potwierdzenia z prowadzącym / treścią zadania).
+- [ ] Źródło zbioru danych do bibliografii (w konspekcie: Kaggle, Historical Hourly Weather Data 2012-2017; do potwierdzenia z treścią zadania).
+- [ ] Autorzy na stronie tytułowej konspektu (obecnie placeholder).

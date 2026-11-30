@@ -33,3 +33,7 @@ results/
 .idea/
 .DS_Store
 Thumbs.db
+
+# biblatex
+*.bcf
+*.run.xml

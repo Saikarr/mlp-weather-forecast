@@ -1,0 +1,312 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,babel}
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\usepackage[hidelinks]{hyperref}
+
+\addbibresource{references.bib}
+\graphicspath{{figures/}}
+
+\newcommand{\degC}{\ensuremath{^{\circ}}C}
+\newcommand{\win}[1]{\texttt{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\title{Predykcja pogody z wykorzystaniem sieci MLP\\[4pt]\large Konspekt projektu}
+\author{Imię Nazwisko}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% ------------------------------------------------------------------
+\section{Opis problemu}
+
+Celem projektu jest zaprojektowanie, zaimplementowanie i zbadanie klasycznej wielowarstwowej sieci neuronowej (MLP), która na podstawie historycznych pomiarów pogody przewiduje pogodę w danym mieście. Sieć jest uczona metodą propagacji wstecznej błędu \cite{rumelhart1986learning} z optymalizatorami z rodziny SGD.
+
+Dane to godzinowe pomiary pogody z 36 miast. Na ich podstawie budujemy dzienne opisy pogody, a następnie pięciodniowe, zachodzące na siebie okna \win{I I I X O}:
+\begin{itemize}
+  \item \win{I I I}: trzy kolejne dni, z których pochodzą dane wejściowe modelu,
+  \item \win{X}: dzień pomijany (jego dane nie są wejściem, bo dane bieżące bywają niepełne),
+  \item \win{O}: dzień, dla którego wykonujemy predykcję.
+\end{itemize}
+Model przewiduje więc pogodę na \enquote{pojutrze} względem ostatniego znanego dnia. Dla dnia \win{O} przewidujemy dwie wielkości:
+\begin{enumerate}
+  \item \textbf{Średnią dobową temperaturę} (regresja). Predykcję uznajemy za trafną, gdy błąd bezwzględny nie przekracza 2\,\degC. Główną miarą jakości jest odsetek trafień, a pomocniczymi MAE i RMSE.
+  \item \textbf{Wystąpienie dość silnego wiatru} (klasyfikacja binarna). Dzień jest pozytywny, jeśli co najmniej jeden pomiar godzinowy prędkości wiatru wynosi co najmniej 6\,m/s. Jakość mierzymy polem pod krzywą ROC (AUC) \cite{fawcett2006introduction}.
+\end{enumerate}
+
+Model musi być klasyczną siecią w pełni połączoną. Nie stosujemy sieci rekurencyjnych, konwolucyjnych, mechanizmu attention, batch normalization, dropoutu ani gotowych architektur. Sieć składamy samodzielnie z elementarnych warstw liniowych, a przepływ sygnału programujemy ręcznie.
+
+% ------------------------------------------------------------------
+\section{Dane}
+
+\subsection{Źródło i zawartość}
+
+Dostarczony zbiór pochodzi ze zbioru \emph{Historical Hourly Weather Data 2012-2017} \cite{beniaguev2017weather}. Zawiera godzinowe pomiary z 36 miast (30 w USA i Kanadzie, 6 w Izraelu): temperaturę (w kelwinach), wilgotność względną, ciśnienie, prędkość i kierunek wiatru oraz tekstowy opis pogody. Dodatkowo znane są współrzędne geograficzne miast. Zbiór treningowy obejmuje okres od 01.10.2012 do 30.11.2016, a testowy od 01.12.2016 do 30.11.2017. Znaczniki czasu są w UTC. Wskazuje na to godzina dobowego maksimum temperatury: ok. 22-23 UTC na zachodnim wybrzeżu USA i ok. 11-12 UTC w Izraelu.
+
+\subsection{Czyszczenie danych}
+
+Wstępna analiza wykazała kilka typów błędów. Wszystkie podejrzane wartości oznaczamy jako brakujące i niczego nie uzupełniamy.
+\begin{itemize}
+  \item \textbf{Zamrożone rekordy.} W okresach z lukami w pomiarach dane zostały uzupełnione kopią ostatniego rekordu (rys.~\ref{fig:frozen}). Temperatura jest podawana z dokładnością do setnych części kelwina, więc identyczna wartość przez co najmniej 6 kolejnych godzin wskazuje na taką kopię. W tych godzinach pozostałe zmienne też są stałe w 97-99\% przypadków, dlatego odrzucamy wtedy wszystkie zmienne danego miasta. Najdłuższa taka seria trwa 1069 godzin (Beer Szewa, 2013). Reguła usuwa 1.6\% godzin zbioru treningowego.
+  \item \textbf{Ciśnienie spoza zakresu 950-1060\,hPa.} W miastach położonych wysoko (Denver, Albuquerque, Las Vegas) występują epizody ciśnienia mierzonego na poziomie stacji (ok. 820-850\,hPa). W Vancouver występują wiszące odczyty 1090-1100\,hPa.
+  \item \textbf{Pojedyncze skoki.} Usuwamy godzinę, w której prędkość wiatru przewyższa obie sąsiednie o co najmniej 10\,m/s (ok. 140 godzin), oraz godzinę, w której temperatura różni się o ponad 10\,\degC{} od obu zgodnych ze sobą sąsiadów (ok. 120 godzin). Pojedynczy fałszywy pik wiatru tworzyłby fałszywy dzień z silnym wiatrem.
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.85\textwidth]{frozen_record_example.pdf}
+  \caption{Temperatura godzinowa w Portland (listopad 2012). Na czerwono zaznaczono godziny zamrożonych rekordów, czyli luki wypełnione kopią ostatniego pomiaru.}
+  \label{fig:frozen}
+\end{figure}
+
+\subsection{Agregacja dzienna i okna}
+
+Dzień to data kalendarzowa w UTC, wspólna dla wszystkich miast. Doba w czasie lokalnym zmieniłaby wartości celów, dlatego pozostajemy przy UTC. Wartość dzienną zmiennej liczymy tylko wtedy, gdy ma ona w danym dniu co najmniej 18 ważnych pomiarów godzinowych (97\% dni ma komplet 24 pomiarów). Dla każdego miasta i dnia wyznaczamy cechy: średnią, minimum i maksimum temperatury, średnią wilgotność, średnie ciśnienie, średnią i maksymalną prędkość wiatru oraz kierunek wiatru zakodowany jako średnie z $\sin$ i $\cos$ kąta. Godziny bez wiatru nie mają określonego kierunku i wnoszą do tych średnich wektor zerowy. Celami są średnia temperatura i wskaźnik silnego wiatru dnia \win{O}.
+
+Podział danych jest chronologiczny, co zapobiega przeciekom informacji z przyszłości:
+\begin{itemize}
+  \item zbiór uczący: 01.10.2012 - 30.11.2015,
+  \item zbiór walidacyjny: 01.12.2015 - 30.11.2016 (pełny rok, wszystkie pory roku),
+  \item zbiór testowy: 01.12.2016 - 30.11.2017 (używany tylko do końcowej oceny).
+\end{itemize}
+Okno należy do zbioru tylko wtedy, gdy wszystkie jego dni leżą w zakresie tego zbioru, więc między zbiorami nie ma wspólnych dni. Okno odrzucamy, jeśli brakuje którejś cechy dni wejściowych lub celu. Statystyki normalizacji będą liczone wyłącznie na zbiorze uczącym. Liczbę okien podaje tab.~\ref{tab:windows}.
+
+\begin{table}[ht]
+  \centering
+  \caption{Liczba okien \win{I I I X O} i udział dni z silnym wiatrem w dniu \win{O}.}
+  \label{tab:windows}
+  \begin{tabular}{lrr}
+    \toprule
+    Zbiór & Liczba okien & Silny wiatr \\
+    \midrule
+    uczący & 37\,237 & 37.5\% \\
+    walidacyjny & 12\,498 & 50.1\% \\
+    testowy & 12\,479 & 56.9\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Najważniejsze obserwacje}
+
+\begin{itemize}
+  \item \textbf{Temperatura} ma podobny rozkład we wszystkich zbiorach. Widać silny cykl roczny i duże różnice klimatyczne między miastami (średnie miesięczne od ok. $-9$\,\degC{} w Minneapolis do ok. 29\,\degC{} w Miami).
+  \item \textbf{Udział dni z silnym wiatrem rośnie w czasie} (rys.~\ref{fig:wind}): od ok. 37\% w latach 2013-2015 do ok. 57\% w 2017 roku. Wzrost dotyczy prawie wszystkich miast i miesięcy, więc najpewniej wynika ze zmiany w źródle danych. AUC nie zależy od udziału klas, ale przesunięcie rozkładu może pogorszyć kalibrację prawdopodobieństw i będzie analizowane.
+  \item \textbf{Pominięcie dnia \win{X} istotnie utrudnia zadanie} (rys.~\ref{fig:acf}). Wysoka autokorelacja samej temperatury wynika głównie z sezonowości. Autokorelacja anomalii temperatury (odchylenia od średniej dla miasta i dnia roku) spada z 0.73 dla przesunięcia o 1 dzień do 0.44 dla przesunięcia o 2 dni, a ostatni dzień wejściowy jest właśnie 2 dni przed dniem \win{O}. Wiatr jest słabo przewidywalny na podstawie poprzednich dni.
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\textwidth]{strong_wind.pdf}
+  \caption{Udział dni z silnym wiatrem w poszczególnych miastach (góra) i miesiącach (dół) w zbiorach uczącym, walidacyjnym i testowym.}
+  \label{fig:wind}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{autocorrelation.pdf}
+  \caption{Średnia po miastach autokorelacja dziennych szeregów w zbiorze uczącym. Linia przerywana oznacza odstęp między ostatnim dniem wejściowym a dniem \win{O}.}
+  \label{fig:acf}
+\end{figure}
+
+\subsection{Punkty odniesienia}
+
+Tab.~\ref{tab:reference} pokazuje jakość prostych predyktorów bez uczenia. Wyznaczają one poziom, który sieć MLP powinna wyraźnie przekroczyć. Persistence powtarza wartość z ostatniego dnia wejściowego. Klimatologia przewiduje średnią dla danego miasta i dnia roku (temperatura) lub częstość silnego wiatru w danym miesiącu (wiatr), obliczoną na zbiorze uczącym.
+
+\begin{table}[ht]
+  \centering
+  \caption{Jakość prostych predyktorów odniesienia.}
+  \label{tab:reference}
+  \begin{tabular}{llrr}
+    \toprule
+    Cel & Predyktor & Walidacja & Test \\
+    \midrule
+    Temperatura & persistence: trafienia / MAE [\degC] & 50.7\% / 2.77 & 50.3\% / 2.94 \\
+                & klimatologia: trafienia / MAE [\degC] & 42.3\% / 3.12 & 44.9\% / 3.11 \\
+    Silny wiatr & persistence (maks. prędkość w dniach \win{I}): AUC & 0.674 & 0.654 \\
+                & klimatologia (miasto, miesiąc): AUC & 0.676 & 0.689 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------
+\section{Model i metoda uczenia}
+
+\paragraph{Sieć.} Wielowarstwowy perceptron z $L$ warstwami ukrytymi oblicza
+\begin{equation}
+  \mathbf{h}^{(0)} = \mathbf{x}, \qquad
+  \mathbf{h}^{(l)} = f\left(\mathbf{W}^{(l)} \mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}\right), \ l = 1, \dots, L, \qquad
+  \hat{y} = \mathbf{w}^{\top} \mathbf{h}^{(L)} + b,
+\end{equation}
+gdzie $f$ to funkcja aktywacji (ReLU, $\tanh$ lub sigmoid). Dla temperatury wyjście jest liniowe. Dla wiatru wyjście jest logitem, a prawdopodobieństwo silnego wiatru to $\sigma(\hat{y})$. Rozważamy też wariant z uwspólnionymi wagami. Ten sam mały MLP (enkoder dnia) przetwarza osobno każdy z trzech dni wejściowych, a jego wyjścia razem z cechami statycznymi (miasto, data) trafiają do głowicy MLP. Taka sieć ma niepełne połączenia i mniej parametrów.
+
+\paragraph{Funkcje kosztu.} Dla regresji porównamy MSE, MAE i funkcję Hubera \cite{huber1964robust}
+\begin{equation}
+  L_{\delta}(e) =
+  \begin{cases}
+    \tfrac{1}{2} e^{2}, & \lvert e \rvert \leq \delta, \\
+    \delta \left(\lvert e \rvert - \tfrac{1}{2}\delta\right), & \lvert e \rvert > \delta,
+  \end{cases}
+\end{equation}
+gdzie $e = y - \hat{y}$. Dla klasyfikacji stosujemy entropię krzyżową (BCE)
+\begin{equation}
+  L = -\left[y \log \sigma(\hat{y}) + (1 - y) \log\left(1 - \sigma(\hat{y})\right)\right],
+\end{equation}
+liczoną bezpośrednio z logitu dla stabilności numerycznej.
+
+\paragraph{Uczenie.} Gradienty liczymy propagacją wsteczną \cite{rumelhart1986learning} na mini-batchach. Rozważamy trzy reguły aktualizacji wag $\theta$ z krokiem $\eta$, gdzie $\mathbf{g}_t$ to gradient funkcji kosztu na mini-batchu:
+\begin{itemize}
+  \item SGD: $\theta_{t+1} = \theta_t - \eta\, \mathbf{g}_t$,
+  \item SGD z momentum \cite{polyak1964some}: $\mathbf{v}_{t+1} = \mu \mathbf{v}_t + \mathbf{g}_t$, \ $\theta_{t+1} = \theta_t - \eta\, \mathbf{v}_{t+1}$,
+  \item Adam \cite{kingma2015adam}: wykładnicze średnie gradientu $\mathbf{m}_t$ i jego kwadratu $\mathbf{v}_t$ z korekcją obciążenia, $\theta_{t+1} = \theta_t - \eta\, \hat{\mathbf{m}}_t / (\sqrt{\hat{\mathbf{v}}_t} + \epsilon)$.
+\end{itemize}
+Wagi inicjalizujemy losowo, m.in. metodą Xaviera \cite{glorot2010understanding} (dla $\tanh$ i sigmoidu) oraz He \cite{he2015delving} (dla ReLU). Uczenie przerywamy, gdy wynik na zbiorze walidacyjnym przestaje się poprawiać (early stopping), i przywracamy najlepsze wagi. Szczegółowy opis metod uczenia znajdzie się w raporcie końcowym. Sieć składamy samodzielnie z warstw liniowych, a do liczenia gradientów i aktualizacji wag wykorzystujemy gotowe narzędzia biblioteczne.
+
+% ------------------------------------------------------------------
+\section{Hipotezy badawcze}
+
+\paragraph{Kodowanie danych wejściowych i wyjściowych.}
+\begin{description}[font=\normalfont\bfseries]
+  \item[H1.] Standaryzacja cech osobno dla każdego miasta daje wyższy odsetek trafień niż standaryzacja globalna, ponieważ usuwa różnice klimatyczne między miastami i pozwala sieci skupić się na zmianach pogody.
+  \item[H2.] Jawne kodowanie miasta poprawia wyniki względem braku kodowania. Kodowanie współrzędnymi geograficznymi daje wynik porównywalny z kodowaniem one-hot przy znacznie mniejszej liczbie wejść.
+  \item[H3.] Przewidywanie zmiany temperatury względem ostatniego dnia wejściowego daje wyższy odsetek trafień niż przewidywanie wartości bezwzględnej.
+\end{description}
+
+\paragraph{Miary błędu.}
+\begin{description}[font=\normalfont\bfseries]
+  \item[H4.] Uczenie z funkcją Hubera lub MAE daje wyższy odsetek trafień niż MSE, ponieważ te funkcje są mniej wrażliwe na wartości odstające i lepiej odpowiadają mierze trafień. Ceną może być nieco wyższe RMSE.
+\end{description}
+
+\paragraph{Architektura sieci.}
+\begin{description}[font=\normalfont\bfseries]
+  \item[H5.] Model z blokami dni o wspólnych wagach osiąga wynik porównywalny lub lepszy niż MLP na spłaszczonym wejściu, przy mniejszej liczbie parametrów.
+\end{description}
+
+\paragraph{Agregacja danych wejściowych.}
+\begin{description}[font=\normalfont\bfseries]
+  \item[H6.] Agregacja statystyczna okna (średnia, minimum, maksimum i trend z trzech dni) zmniejsza liczbę wejść bez istotnej utraty jakości. Najlepszy wynik spośród wariantów agregacji da połączenie statystyk z pełnymi cechami ostatniego dnia wejściowego.
+\end{description}
+
+\paragraph{Predykcja dnia pośredniego.}
+\begin{description}[font=\normalfont\bfseries]
+  \item[H7.] Użycie predykcji dla dnia \win{X} jako dodatkowego wejścia nie poprawia istotnie predykcji dnia \win{O}, ponieważ predykcja \win{X} jest funkcją tych samych danych wejściowych. Wariant diagnostyczny z prawdziwymi wartościami dnia \win{X} (niedozwolony w docelowym rozwiązaniu) pokaże górne ograniczenie możliwej poprawy.
+\end{description}
+
+\paragraph{Pozostałe.}
+\begin{description}[font=\normalfont\bfseries]
+  \item[H8.] Wspólny model dla obu zadań (wspólne warstwy ukryte i dwa wyjścia, koszt $L_{temp} + \lambda L_{wind}$) daje wyniki porównywalne z osobnymi modelami, a dla wiatru może je poprawić dzięki wspólnej reprezentacji.
+  \item[H9.] Rozrzut wyników między uruchomieniami z różnymi ziarnami losowymi jest mniejszy niż różnice między najlepszymi i najgorszymi wariantami w seriach E01-E07, więc wnioski z porównań są wiarygodne.
+\end{description}
+
+% ------------------------------------------------------------------
+\section{Plan badań}
+
+\paragraph{Protokół.} Wychodzimy od konfiguracji bazowej (tab.~\ref{tab:base}) i w każdej serii zmieniamy jeden jej aspekt. Każdy wariant uczymy co najmniej 5 razy z różnymi ziarnami losowymi, które wpływają na inicjalizację wag i kolejność mini-batchy. Raportujemy średnią i odchylenie standardowe, a różnice mniejsze niż rozrzut między ziarnami uznajemy za nieistotne. Wszystkie decyzje (wybór wariantów i hiperparametrów, early stopping) podejmujemy na zbiorze walidacyjnym. Zbiór testowy wykorzystujemy jednorazowo do oceny modelu końcowego i predyktorów odniesienia. Każde uruchomienie zapisuje pełną konfigurację, ziarno, wersję programu (hash commita) i wersje bibliotek, a wyniki obejmują krzywe strat i metryk w kolejnych epokach.
+
+\begin{table}[ht]
+  \centering
+  \caption{Proponowana konfiguracja bazowa (wspólna dla obu zadań, z wyjątkiem celu i funkcji kosztu).}
+  \label{tab:base}
+  \begin{tabularx}{0.9\textwidth}{lY}
+    \toprule
+    Parametr & Wartość \\
+    \midrule
+    Wejścia & cechy dzienne trzech dni \win{I} (spłaszczone), miasto (one-hot), dzień roku dnia \win{O} ($\sin$, $\cos$) \\
+    Normalizacja & standaryzacja globalna (statystyki ze zbioru uczącego) \\
+    Architektura & 2 warstwy ukryte po 64 neurony, ReLU, inicjalizacja He \\
+    Cel i koszt & temperatura standaryzowana, MSE \,/\, silny wiatr, BCE \\
+    Uczenie & Adam, $\eta = 10^{-3}$, mini-batch 256, maks. 200 epok, early stopping (cierpliwość 15 epok) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Planowane serie eksperymentów zawiera tab.~\ref{tab:experiments}.
+
+\begin{table}[ht]
+  \centering
+  \caption{Serie eksperymentów.}
+  \label{tab:experiments}
+  \small
+  \begin{tabularx}{\textwidth}{lYl}
+    \toprule
+    Seria & Warianty & Hipoteza \\
+    \midrule
+    E00 & predyktory odniesienia, model liniowy i regresja logistyczna (MLP bez warstw ukrytych) & - \\
+    E01 & koszt dla temperatury: MSE, MAE, Huber (kilka wartości $\delta$) & H4 \\
+    E02 & normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto & H1 \\
+    E03 & kodowanie miasta: brak, one-hot, współrzędne geograficzne & H2 \\
+    E04 & kodowanie celu temperatury: wartość bezwzględna, zmiana, standaryzacja per miasto & H3 \\
+    E05 & agregacja okna: spłaszczenie, statystyki, statystyki z ostatnim dniem, bloki dni ze wspólnymi wagami & H5, H6 \\
+    E06 & dzień pośredni: model dwuetapowy, uczenie łączne, wariant diagnostyczny & H7 \\
+    E07 & wspólny model dla obu zadań, kilka wartości $\lambda$ & H8 \\
+    E08 & powtarzalność: konfiguracja bazowa dla co najmniej 10 ziaren & H9 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------------
+\section{Architektura programu}
+
+Program składa się z kilku niezależnych części, przez które kolejno przechodzą dane (rys.~\ref{fig:architecture}):
+\begin{itemize}
+  \item \textbf{wczytywanie danych}: surowe pomiary godzinowe i atrybuty miast,
+  \item \textbf{czyszczenie danych}: oznaczanie podejrzanych pomiarów jako brakujące,
+  \item \textbf{agregacja dzienna}: wyznaczanie cech i celów dla każdego miasta i dnia,
+  \item \textbf{budowa okien}: chronologiczny podział na zbiory i tworzenie okien \win{I I I X O},
+  \item \textbf{kodowanie}: normalizacja wejść, kodowanie miasta i daty, agregacja okna oraz kodowanie celów,
+  \item \textbf{modele}: predyktory odniesienia i warianty sieci MLP,
+  \item \textbf{uczenie}: funkcje kosztu, optymalizatory i early stopping,
+  \item \textbf{ewaluacja}: metryki (odsetek trafień, MAE, RMSE, AUC), tabele i wykresy.
+\end{itemize}
+Całością steruje opis eksperymentu, który określa konfigurację bazową, badane warianty i ziarna losowe. Dla każdego uruchomienia zapisywane są konfiguracja, przebieg uczenia i końcowe metryki, co pozwala odtworzyć każdy wynik.
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[
+      node distance=4mm and 5mm,
+      box/.style={draw, rounded corners, align=center, font=\small, minimum height=9mm, inner sep=3pt},
+      arrow/.style={-{Stealth[length=2mm]}},
+    ]
+    \node[box] (raw) {pomiary\\godzinowe};
+    \node[box, right=of raw] (load) {wczytywanie};
+    \node[box, right=of load] (clean) {czyszczenie};
+    \node[box, right=of clean] (daily) {agregacja\\dzienna};
+    \node[box, right=of daily] (windows) {budowa\\okien};
+    \node[box, below=of windows] (encoding) {kodowanie};
+    \node[box, left=of encoding] (models) {modele};
+    \node[box, left=of models] (training) {uczenie};
+    \node[box, left=of training] (evaluation) {ewaluacja};
+    \node[box, left=of evaluation] (results) {wyniki};
+    \draw[arrow] (raw) -- (load);
+    \draw[arrow] (load) -- (clean);
+    \draw[arrow] (clean) -- (daily);
+    \draw[arrow] (daily) -- (windows);
+    \draw[arrow] (windows) -- (encoding);
+    \draw[arrow] (encoding) -- (models);
+    \draw[arrow] (models) -- (training);
+    \draw[arrow] (training) -- (evaluation);
+    \draw[arrow] (evaluation) -- (results);
+  \end{tikzpicture}
+  \caption{Przepływ danych w programie. Całość jest uruchamiana dla wielu wariantów i ziaren losowych na podstawie opisu eksperymentu.}
+  \label{fig:architecture}
+\end{figure}
+
+\printbibliography[heading=bibintoc,title={Bibliografia}]
+
+\end{document}
