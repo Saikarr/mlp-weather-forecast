@@ -75,6 +75,15 @@ uv run python scripts/eda.py
 
 Writes figures to `docs/outline/figures/` and CSV tables to `docs/outline/tables/`.
 
+## Documents
+
+The project outline is written in LaTeX (`docs/outline/`). Building it requires a LaTeX distribution with `latexmk`, `pdflatex` and `biber` (for example MiKTeX or TeX Live):
+
+```
+cd docs/outline
+latexmk -pdf outline.tex
+```
+
 ## Project structure
 
 ```
