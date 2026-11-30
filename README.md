@@ -56,11 +56,32 @@ uv run ruff format .
 uv run pytest
 ```
 
+## Data preparation
+
+Timestamps in the dataset are in UTC and a day is the UTC calendar date. Before daily aggregation the hourly data is cleaned (`weather_mlp.cleaning`); suspicious values are only marked as missing, never filled:
+
+- frozen records: all variables of a city are dropped in hours where the temperature stays exactly the same for at least 6 consecutive hours,
+- pressure outside 950 - 1060 hPa,
+- isolated one-hour wind speed spikes (at least 10 m/s above both neighbouring hours),
+- isolated one-hour temperature spikes (more than 10 degrees C from both neighbours that agree with each other).
+
+A daily value is computed only when the variable has at least 18 valid hourly observations on that day.
+
+## Exploratory data analysis
+
+```
+uv run python scripts/eda.py
+```
+
+Writes figures to `docs/outline/figures/` and CSV tables to `docs/outline/tables/`.
+
 ## Project structure
 
 ```
 src/weather_mlp/   Python package
+scripts/           command line scripts
 tests/             pytest test suite
+docs/              outline, report and presentation
 notes/             project notes and plans
 data/              dataset (not tracked)
 ```

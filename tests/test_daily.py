@@ -6,7 +6,6 @@ from weather_mlp.daily import (
     FEATURE_COLUMNS,
     WIND_TARGET,
     daily_features,
-    mask_invalid,
 )
 from weather_mlp.io import NUMERIC_VARIABLES
 
@@ -135,13 +134,16 @@ def test_daily_features_requires_all_numeric_variables() -> None:
         daily_features(hourly)
 
 
-def test_mask_invalid_replaces_values_outside_ranges() -> None:
-    hourly = {
-        "pressure": hourly_frame({"Alpha": [800.0, 1013.0, 1100.0]}, "2015-01-01"),
-        "weather_description": hourly_frame({"Alpha": ["a", "b", "c"]}, "2015-01-01"),
-    }
+def test_calm_hours_do_not_contribute_a_direction() -> None:
+    hourly = base_hourly(hours=24)
+    hourly["wind_speed"] = hourly_frame(
+        {"Alpha": [0.0] * 12 + [3.0] * 12}, "2015-01-01"
+    )
+    hourly["wind_direction"] = hourly_frame(
+        {"Alpha": [0.0] * 12 + [90.0] * 12}, "2015-01-01"
+    )
 
-    masked = mask_invalid(hourly, {"pressure": (870.0, 1085.0)})
+    daily = daily_features(hourly)
 
-    assert masked["pressure"]["Alpha"].isna().tolist() == [True, False, True]
-    assert masked["weather_description"].equals(hourly["weather_description"])
+    assert daily["wind_dir_sin"].iloc[0] == pytest.approx(0.5)
+    assert daily["wind_dir_cos"].iloc[0] == pytest.approx(0.0, abs=1e-12)

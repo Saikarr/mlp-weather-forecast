@@ -1,0 +1,9 @@
+split,predictor,n,hit_rate_pct,mae,auc
+val,temp persistence (last I day),12498,50.68010881741078,2.770869819643061,
+val,temp climatology,12498,42.286765882541204,3.120021605442566,
+val,wind persistence (max speed in I days),12498,,,0.6744604550982088
+val,wind climatology,12498,,,0.6757775775154974
+test,temp persistence (last I day),12479,50.27646446029329,2.9359928688622112,
+test,temp climatology,12479,44.90744450677138,3.111845191967688,
+test,wind persistence (max speed in I days),12479,,,0.654088793735596
+test,wind climatology,12479,,,0.6890102006075843
