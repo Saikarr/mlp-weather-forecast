@@ -74,6 +74,7 @@ mlp-weather-forecast/
   src/weather_mlp/
     __init__.py
     io.py                       wczytywanie surowych CSV
+    cleaning.py                 reguły czyszczenia danych godzinowych
     daily.py                    agregacja godzinowe -> dzienne, wyznaczanie celów
     windows.py                  podział chronologiczny, okna I I I X O
     features.py                 kodowanie cech wejściowych i celów
@@ -105,6 +106,7 @@ Struktura może się zmieniać w trakcie implementacji, ale każda istotna zmian
 ```
 data/*.csv (pomiary godzinowe, tabela [czas x miasto] dla każdej zmiennej)
   -> io.py:       wczytanie, parsowanie dat, zamiana jednostek
+  -> cleaning.py: oznaczenie podejrzanych wartości jako brak
   -> daily.py:    tabela (miasto, data) z cechami dziennymi i celami
   -> windows.py:  podział na train / val / test po datach, lista okien (miasto, dzień O)
   -> features.py: dopasowanie kodowania na train, transformacja wszystkich zbiorów
@@ -171,8 +173,8 @@ Branch: `feature/data-loading`. Zależności: `pandas`, `numpy` (dodane w tym et
 
 **`daily.py`**
 
-- [x] [W] Definicja dnia: data kalendarzowa ze znacznika czasu w pliku (do odnotowania w raporcie, że strefa czasowa znaczników nie jest lokalna dla każdego miasta, jeśli EDA to potwierdzi).
-- [x] [W] Liczenie liczby ważnych pomiarów na (miasto, dzień, zmienna). Dzień uznajemy za ważny dla zmiennej, jeśli ma co najmniej `min_hours` pomiarów (wartość do ustalenia w EDA, np. 18 z 24).
+- [x] [W] Definicja dnia: data kalendarzowa ze znacznika czasu w pliku. EDA potwierdziła, że znaczniki są w UTC, i zostajemy przy dobie UTC (do odnotowania w raporcie).
+- [x] [W] Liczenie liczby ważnych pomiarów na (miasto, dzień, zmienna). Dzień uznajemy za ważny dla zmiennej, jeśli ma co najmniej `min_hours` pomiarów (ustalone w EDA: 18 z 24).
 - [x] [W] Cechy dzienne dla każdego (miasto, dzień):
   - temperatura: średnia, minimum, maksimum,
   - wilgotność: średnia,
@@ -183,24 +185,25 @@ Branch: `feature/data-loading`. Zależności: `pandas`, `numpy` (dodane w tym et
 - [x] [W] Cele dla każdego (miasto, dzień):
   - `temp_mean` - średnia dobowa temperatura (stopnie C),
   - `strong_wind` - 1, jeśli maksymalna prędkość wiatru w dniu $\geq 6$ m/s, w przeciwnym razie 0.
-- [x] [W] Obsługa wartości niefizycznych (np. skrajne ciśnienie) - zamiana na brak danych. Domyślne zakresy w `daily.VALID_RANGES`, do weryfikacji w EDA.
+- [x] [W] Obsługa wartości niefizycznych (np. skrajne ciśnienie) - zamiana na brak danych. Reguły ustalone w EDA są w `cleaning.py` (etap 2).
 - [ ] [Z] Interpolacja krótkich luk (1 - 2 godziny) tylko w obrębie jednego dnia, nigdy między dniami.
 - [x] [W] Testy: agregacja na małym syntetycznym przykładzie (średnie, min, max, próg wiatru, próg `min_hours`).
 
 ### Etap 2. Analiza eksploracyjna danych (EDA)
 
-Branch: `feature/eda`. Zależności: `matplotlib` (dodajemy w tym etapie).
+Branch: `feature/eda`. Zależności: `matplotlib` (dodane w tym etapie). Wnioski: `notes/eda.md`.
 
-Skrypt `scripts/eda.py` generujący wykresy i tabele do `docs/outline/figures/`:
+Skrypt `scripts/eda.py` generujący wykresy do `docs/outline/figures/` i tabele do `docs/outline/tables/`:
 
-- [ ] [W] Braki danych: odsetek braków na zmienną i miasto, rozkład w czasie.
-- [ ] [W] Zakresy i wartości odstające każdej zmiennej (szczególnie ciśnienie).
-- [ ] [W] Rozkład średniej dobowej temperatury (ogólnie i per miasto), sezonowość.
-- [ ] [W] Udział dni z silnym wiatrem (ogólnie, per miasto, per miesiąc) - niezbalansowanie klas.
-- [ ] [W] Liczba okien `I I I X O` możliwych do zbudowania w każdym zbiorze po odrzuceniu braków.
-- [ ] [Z] Autokorelacja temperatury dla przesunięć 1 - 7 dni (uzasadnienie, ile informacji niesie okno).
-- [ ] [Z] Zgrubna jakość prostych baseline'ów (persistence) jako punkt odniesienia w konspekcie.
-- [ ] [W] Ustalenie i zapisanie w `notes/` wartości `min_hours` oraz reguł czyszczenia danych.
+- [x] [W] Braki danych: odsetek braków na zmienną i miasto, rozkład w czasie.
+- [x] [W] Zakresy i wartości odstające każdej zmiennej (szczególnie ciśnienie).
+- [x] [W] Rozkład średniej dobowej temperatury (ogólnie i per miasto), sezonowość.
+- [x] [W] Udział dni z silnym wiatrem (ogólnie, per miasto, per miesiąc) - niezbalansowanie klas.
+- [x] [W] Liczba okien `I I I X O` możliwych do zbudowania w każdym zbiorze po odrzuceniu braków.
+- [x] [Z] Autokorelacja temperatury dla przesunięć 1 - 7 dni (uzasadnienie, ile informacji niesie okno).
+- [x] [Z] Zgrubna jakość prostych baseline'ów (persistence) jako punkt odniesienia w konspekcie.
+- [x] [W] Ustalenie i zapisanie w `notes/` wartości `min_hours` oraz reguł czyszczenia danych.
+- [x] [W] Reguły czyszczenia w `src/weather_mlp/cleaning.py`: zamrożone rekordy, zakres ciśnienia 950 - 1060 hPa, pojedyncze skoki wiatru i temperatury. Kierunek wiatru w godzinach bez wiatru wnosi wektor zerowy.
 
 ### Etap 3. Konspekt (kamień milowy 1)
 
@@ -397,6 +400,7 @@ Branch: `feature/final-model`.
 - [ ] [W] Uczenie modeli końcowych dla wielu seedów. Opcjonalnie ponowne uczenie na train + val z liczbą epok ustaloną na val.
 - [ ] [W] Jednorazowa ewaluacja na zbiorze testowym: odsetek trafień, MAE, RMSE dla temperatury, AUC i krzywa ROC dla wiatru, porównanie z baseline'ami.
 - [ ] [Z] Analiza błędów: per miasto, per pora roku, największe błędy.
+- [ ] [Z] Wpływ przesunięcia udziału dni z silnym wiatrem (train 37%, val 50%, test 57%) na wyniki i kalibrację.
 - [ ] [W] Zapis konfiguracji końcowej, seedów i hasha commita w raporcie.
 
 ### Etap 11. Raport końcowy
@@ -515,7 +519,8 @@ Hipotezy są wstępne i mogą zostać doprecyzowane po EDA.
 ## 7. Otwarte decyzje
 
 - [x] Czy dane (`data/`, ok. 71 MB) trafiają do repozytorium (nie, są w `.gitignore`).
-- [ ] Wartość `min_hours` i reguły czyszczenia danych (po EDA).
+- [x] Wartość `min_hours` i reguły czyszczenia danych (`min_hours = 18`, reguły w `notes/eda.md`).
+- [x] Definicja doby (UTC, bez konwersji na czas lokalny).
 - [ ] Ostateczny podział train / val (proponowany: val = 12.2015 - 11.2016).
 - [ ] Liczba seedów (proponowane: 5, w E15 co najmniej 10).
 - [ ] Czy uwzględniamy opis pogody (`weather_description`) jako cechę i jak grupujemy kategorie.
