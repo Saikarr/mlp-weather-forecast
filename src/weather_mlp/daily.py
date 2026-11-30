@@ -1,9 +1,10 @@
 """Aggregation of hourly observations into daily features and targets.
 
-A day is the calendar date of the timestamps in the source files. For every
-(city, day) pair a value derived from a variable is kept only when that
-variable has at least ``min_hours`` valid hourly observations on that day,
-otherwise it is set to NaN.
+A day is the calendar date of the timestamps in the source files, which are
+in UTC, so all cities share the same day boundaries. For every (city, day)
+pair a value derived from a variable is kept only when that variable has at
+least ``min_hours`` valid hourly observations on that day, otherwise it is set
+to NaN.
 """
 
 from pathlib import Path
@@ -11,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from weather_mlp.cleaning import clean_hourly
 from weather_mlp.io import NUMERIC_VARIABLES, Split, load_split
 
 DEFAULT_MIN_HOURS = 18
@@ -30,32 +32,6 @@ FEATURE_COLUMNS = (
     "wind_dir_sin",
     "wind_dir_cos",
 )
-
-# Inclusive physically plausible ranges. Temperature is in degrees Celsius.
-VALID_RANGES = {
-    "temperature": (-90.0, 60.0),
-    "humidity": (0.0, 100.0),
-    "pressure": (870.0, 1085.0),
-    "wind_speed": (0.0, 60.0),
-    "wind_direction": (0.0, 360.0),
-}
-
-
-def mask_invalid(
-    hourly: dict[str, pd.DataFrame],
-    ranges: dict[str, tuple[float, float]] = VALID_RANGES,
-) -> dict[str, pd.DataFrame]:
-    """Replace values outside the inclusive ``ranges`` with NaN.
-
-    Variables without a range are returned unchanged.
-    """
-    masked = {}
-    for variable, frame in hourly.items():
-        if variable in ranges:
-            low, high = ranges[variable]
-            frame = frame.where((frame >= low) & (frame <= high))
-        masked[variable] = frame
-    return masked
 
 
 def _group_by_day(frame: pd.DataFrame) -> pd.core.groupby.DataFrameGroupBy:
@@ -85,10 +61,11 @@ def daily_features(
     contains the columns from ``FEATURE_COLUMNS`` and ``WIND_TARGET``.
 
     Wind direction is encoded cyclically as the daily means of the sine and
-    cosine of the angle. ``strong_wind`` is 1.0 when the maximum hourly wind
-    speed of the day is at least ``STRONG_WIND_THRESHOLD`` m/s, 0.0 otherwise,
-    and NaN when the wind speed of the day is not valid. The temperature target
-    is the ``temp_mean`` column itself.
+    cosine of the angle, with calm hours (wind speed 0) contributing zeros.
+    ``strong_wind`` is 1.0 when the maximum hourly wind speed of the day is at
+    least ``STRONG_WIND_THRESHOLD`` m/s, 0.0 otherwise, and NaN when the wind
+    speed of the day is not valid. The temperature target is the ``temp_mean``
+    column itself.
     """
     missing = [v for v in NUMERIC_VARIABLES if v not in hourly]
     if missing:
@@ -99,9 +76,11 @@ def daily_features(
     pressure = _daily_stats(hourly["pressure"], ("mean",), min_hours)
     wind_speed = _daily_stats(hourly["wind_speed"], ("mean", "max"), min_hours)
 
+    # Direction is undefined in calm hours, which contribute a zero vector.
     angle = np.deg2rad(hourly["wind_direction"])
-    wind_dir_sin = _daily_stats(np.sin(angle), ("mean",), min_hours)
-    wind_dir_cos = _daily_stats(np.cos(angle), ("mean",), min_hours)
+    calm = hourly["wind_speed"].eq(0)
+    wind_dir_sin = _daily_stats(np.sin(angle).mask(calm, 0.0), ("mean",), min_hours)
+    wind_dir_cos = _daily_stats(np.cos(angle).mask(calm, 0.0), ("mean",), min_hours)
 
     daily = pd.DataFrame(
         {
@@ -127,6 +106,6 @@ def daily_features(
 def build_daily(
     data_dir: Path, split: Split, min_hours: int = DEFAULT_MIN_HOURS
 ) -> pd.DataFrame:
-    """Load one split, mask implausible values and aggregate it into days."""
+    """Load one split, apply the cleaning rules and aggregate it into days."""
     hourly = load_split(data_dir, split, NUMERIC_VARIABLES)
-    return daily_features(mask_invalid(hourly), min_hours=min_hours)
+    return daily_features(clean_hourly(hourly), min_hours=min_hours)
