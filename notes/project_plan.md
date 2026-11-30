@@ -147,9 +147,9 @@ Terminy kamieni milowych: do uzupełnienia.
 
 Branch: `main` (pierwszy commit), potem `feature/project-setup`.
 
-- [ ] [W] `git init`, pierwszy commit na `main` z `notes/` (za zgodą użytkownika).
+- [x] [W] `git init`, pierwszy commit na `main` z `notes/` (za zgodą użytkownika).
 - [x] [W] Decyzja, czy `data/` (ok. 71 MB) trafia do repozytorium, czy do `.gitignore` z instrukcją w README (wybrane: `.gitignore` + opis układu plików w README).
-- [ ] [W] Utworzenie zdalnego repozytorium na GitHubie (decyzja i zgoda użytkownika).
+- [x] [W] Utworzenie zdalnego repozytorium na GitHubie (`Saikarr/mlp-weather-forecast`).
 - [x] [W] `uv init --package` (układ `src/`), ustalenie wersji Pythona (dostępny 3.12).
 - [x] [W] Konfiguracja ruff w `pyproject.toml` (długość linii, zestaw reguł, np. `E`, `F`, `I`, `UP`, `B`).
 - [x] [W] Dodanie `ruff` i `pytest` jako zależności deweloperskich (wymagane przez kontrole przed push).
@@ -160,32 +160,32 @@ Branch: `main` (pierwszy commit), potem `feature/project-setup`.
 
 ### Etap 1. Wczytanie danych i agregacja dzienna
 
-Branch: `feature/data-loading`. Zależności: `pandas` (dodajemy w tym etapie).
+Branch: `feature/data-loading`. Zależności: `pandas`, `numpy` (dodane w tym etapie).
 
 **`io.py`**
 
-- [ ] [W] Funkcja wczytująca jeden plik zmiennej (`;`, parsowanie `datetime` w formacie `%d.%m.%Y %H:%M`) do tabeli [czas x miasto].
-- [ ] [W] Funkcja wczytująca wszystkie zmienne dla zbioru `train` lub `test` (słownik zmienna -> tabela).
-- [ ] [W] Wczytanie `city_attributes.csv` i nadanie miastom stałych identyfikatorów (kolejność z pliku).
-- [ ] [W] Zamiana temperatury z kelwinów na stopnie C.
+- [x] [W] Funkcja wczytująca jeden plik zmiennej (`;`, parsowanie `datetime` w formacie `%d.%m.%Y %H:%M`) do tabeli [czas x miasto].
+- [x] [W] Funkcja wczytująca wszystkie zmienne dla zbioru `train` lub `test` (słownik zmienna -> tabela).
+- [x] [W] Wczytanie `city_attributes.csv` i nadanie miastom stałych identyfikatorów (kolejność z pliku).
+- [x] [W] Zamiana temperatury z kelwinów na stopnie C.
 
 **`daily.py`**
 
-- [ ] [W] Definicja dnia: data kalendarzowa ze znacznika czasu w pliku (do odnotowania w raporcie, że strefa czasowa znaczników nie jest lokalna dla każdego miasta, jeśli EDA to potwierdzi).
-- [ ] [W] Liczenie liczby ważnych pomiarów na (miasto, dzień, zmienna). Dzień uznajemy za ważny dla zmiennej, jeśli ma co najmniej `min_hours` pomiarów (wartość do ustalenia w EDA, np. 18 z 24).
-- [ ] [W] Cechy dzienne dla każdego (miasto, dzień):
+- [x] [W] Definicja dnia: data kalendarzowa ze znacznika czasu w pliku (do odnotowania w raporcie, że strefa czasowa znaczników nie jest lokalna dla każdego miasta, jeśli EDA to potwierdzi).
+- [x] [W] Liczenie liczby ważnych pomiarów na (miasto, dzień, zmienna). Dzień uznajemy za ważny dla zmiennej, jeśli ma co najmniej `min_hours` pomiarów (wartość do ustalenia w EDA, np. 18 z 24).
+- [x] [W] Cechy dzienne dla każdego (miasto, dzień):
   - temperatura: średnia, minimum, maksimum,
   - wilgotność: średnia,
   - ciśnienie: średnia,
   - prędkość wiatru: średnia, maksimum,
   - kierunek wiatru: średnie z $\sin$ i $\cos$ kąta (kodowanie cykliczne),
-  - [O] opis pogody: pogrupowany w kilka kategorii (np. bezchmurnie, zachmurzenie, deszcz, śnieg, mgła, burza), jako udział godzin danej kategorii w dniu.
-- [ ] [W] Cele dla każdego (miasto, dzień):
+  - [O] (odłożone) opis pogody: pogrupowany w kilka kategorii (np. bezchmurnie, zachmurzenie, deszcz, śnieg, mgła, burza), jako udział godzin danej kategorii w dniu.
+- [x] [W] Cele dla każdego (miasto, dzień):
   - `temp_mean` - średnia dobowa temperatura (stopnie C),
   - `strong_wind` - 1, jeśli maksymalna prędkość wiatru w dniu $\geq 6$ m/s, w przeciwnym razie 0.
-- [ ] [W] Obsługa wartości niefizycznych (np. skrajne ciśnienie) - zamiana na brak danych według reguł ustalonych w EDA.
+- [x] [W] Obsługa wartości niefizycznych (np. skrajne ciśnienie) - zamiana na brak danych. Domyślne zakresy w `daily.VALID_RANGES`, do weryfikacji w EDA.
 - [ ] [Z] Interpolacja krótkich luk (1 - 2 godziny) tylko w obrębie jednego dnia, nigdy między dniami.
-- [ ] [W] Testy: agregacja na małym syntetycznym przykładzie (średnie, min, max, próg wiatru, próg `min_hours`).
+- [x] [W] Testy: agregacja na małym syntetycznym przykładzie (średnie, min, max, próg wiatru, próg `min_hours`).
 
 ### Etap 2. Analiza eksploracyjna danych (EDA)
 
