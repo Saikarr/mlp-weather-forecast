@@ -5,6 +5,7 @@ description = "Weather forecasting with a multilayer perceptron trained with bac
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "pandas>=3.1.1",
 ]
