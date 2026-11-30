@@ -1,0 +1,61 @@
+rule,variable,split,removed_hours,share_pct
+frozen records,temperature,train,21028,2.1080194561734857
+frozen records,temperature,val,1965,0.6230262907582849
+frozen records,temperature,test,436,0.1386186461154986
+frozen records,humidity,train,20954,2.100601088294617
+frozen records,humidity,val,1945,0.6166850562467501
+frozen records,humidity,test,429,0.13639311739346077
+frozen records,pressure,train,20965,2.1017038186549897
+frozen records,pressure,val,1965,0.6230262907582849
+frozen records,pressure,test,436,0.1386186461154986
+frozen records,wind_speed,train,21028,2.1080194561734857
+frozen records,wind_speed,val,1965,0.6230262907582849
+frozen records,wind_speed,test,436,0.1386186461154986
+frozen records,wind_direction,train,21028,2.1080194561734857
+frozen records,wind_direction,val,1965,0.6230262907582849
+frozen records,wind_direction,test,436,0.1386186461154986
+out of range,temperature,train,0,0.0
+out of range,temperature,val,0,0.0
+out of range,temperature,test,0,0.0
+out of range,humidity,train,0,0.0
+out of range,humidity,val,0,0.0
+out of range,humidity,test,0,0.0
+out of range,pressure,train,4327,0.43377402448462393
+out of range,pressure,val,2505,0.7942396225697219
+out of range,pressure,test,654,0.20792796917324788
+out of range,wind_speed,train,0,0.0
+out of range,wind_speed,val,0,0.0
+out of range,wind_speed,test,0,0.0
+out of range,wind_direction,train,0,0.0
+out of range,wind_direction,val,0,0.0
+out of range,wind_direction,test,0,0.0
+wind spikes,temperature,train,0,0.0
+wind spikes,temperature,val,0,0.0
+wind spikes,temperature,test,0,0.0
+wind spikes,humidity,train,0,0.0
+wind spikes,humidity,val,0,0.0
+wind spikes,humidity,test,0,0.0
+wind spikes,pressure,train,0,0.0
+wind spikes,pressure,val,0,0.0
+wind spikes,pressure,test,0,0.0
+wind spikes,wind_speed,train,80,0.008019857166343868
+wind spikes,wind_speed,val,30,0.009511851767302059
+wind spikes,wind_speed,test,33,0.010491778261035443
+wind spikes,wind_direction,train,0,0.0
+wind spikes,wind_direction,val,0,0.0
+wind spikes,wind_direction,test,0,0.0
+temperature spikes,temperature,train,116,0.011628792891198607
+temperature spikes,temperature,val,4,0.0012682469023069412
+temperature spikes,temperature,test,4,0.0012717306983073265
+temperature spikes,humidity,train,0,0.0
+temperature spikes,humidity,val,0,0.0
+temperature spikes,humidity,test,0,0.0
+temperature spikes,pressure,train,0,0.0
+temperature spikes,pressure,val,0,0.0
+temperature spikes,pressure,test,0,0.0
+temperature spikes,wind_speed,train,0,0.0
+temperature spikes,wind_speed,val,0,0.0
+temperature spikes,wind_speed,test,0,0.0
+temperature spikes,wind_direction,train,0,0.0
+temperature spikes,wind_direction,val,0,0.0
+temperature spikes,wind_direction,test,0,0.0
