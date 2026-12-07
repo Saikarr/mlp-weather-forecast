@@ -27,7 +27,7 @@
 \setlist{itemsep=2pt,topsep=4pt}
 
 \title{Predykcja pogody z wykorzystaniem sieci MLP\\[4pt]\large Konspekt projektu}
-\author{Imię Nazwisko}
+\author{Marcin Falkowski \and Antoni Kingston}
 \date{\today}
 
 \begin{document}
@@ -107,7 +107,7 @@ Okno należy do zbioru tylko wtedy, gdy wszystkie jego dni leżą w zakresie teg
 
 \begin{itemize}
   \item \textbf{Temperatura} ma podobny rozkład we wszystkich zbiorach. Widać silny cykl roczny i duże różnice klimatyczne między miastami (średnie miesięczne od ok. $-9$\,\degC{} w Minneapolis do ok. 29\,\degC{} w Miami).
-  \item \textbf{Udział dni z silnym wiatrem rośnie w czasie} (rys.~\ref{fig:wind}): od ok. 37\% w latach 2013-2015 do ok. 57\% w 2017 roku. Wzrost dotyczy prawie wszystkich miast i miesięcy, więc najpewniej wynika ze zmiany w źródle danych. AUC nie zależy od udziału klas, ale przesunięcie rozkładu może pogorszyć kalibrację prawdopodobieństw i będzie analizowane.
+  \item \textbf{Udział dni z silnym wiatrem rośnie w czasie} (rys.~\ref{fig:wind}): od ok. 37\% w latach 2013-2015 do ok. 57\% w 2017 roku. Wzrost dotyczy prawie wszystkich miast i miesięcy, więc najpewniej wynika ze zmiany w źródle danych. AUC nie zależy od udziału klas, ale przesunięcie rozkładu trzeba brać pod uwagę przy interpretacji wyników.
   \item \textbf{Pominięcie dnia \win{X} istotnie utrudnia zadanie} (rys.~\ref{fig:acf}). Wysoka autokorelacja samej temperatury wynika głównie z sezonowości. Autokorelacja anomalii temperatury (odchylenia od średniej dla miasta i dnia roku) spada z 0.73 dla przesunięcia o 1 dzień do 0.44 dla przesunięcia o 2 dni, a ostatni dzień wejściowy jest właśnie 2 dni przed dniem \win{O}. Wiatr jest słabo przewidywalny na podstawie poprzednich dni.
 \end{itemize}
 
@@ -154,7 +154,14 @@ Tab.~\ref{tab:reference} pokazuje jakość prostych predyktorów bez uczenia. Wy
   \mathbf{h}^{(l)} = f\left(\mathbf{W}^{(l)} \mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}\right), \ l = 1, \dots, L, \qquad
   \hat{y} = \mathbf{w}^{\top} \mathbf{h}^{(L)} + b,
 \end{equation}
-gdzie $f$ to funkcja aktywacji (ReLU, $\tanh$ lub sigmoid). Dla temperatury wyjście jest liniowe. Dla wiatru wyjście jest logitem, a prawdopodobieństwo silnego wiatru to $\sigma(\hat{y})$. Rozważamy też wariant z uwspólnionymi wagami. Ten sam mały MLP (enkoder dnia) przetwarza osobno każdy z trzech dni wejściowych, a jego wyjścia razem z cechami statycznymi (miasto, data) trafiają do głowicy MLP. Taka sieć ma niepełne połączenia i mniej parametrów.
+gdzie $f$ to funkcja aktywacji ReLU. Dla temperatury wyjście jest liniowe. Dla wiatru wyjście jest logitem, a prawdopodobieństwo silnego wiatru to $\sigma(\hat{y})$. W wariancie podstawowym każde zadanie ma osobną sieć, a dni wejściowe są spłaszczone do jednego wektora.
+
+\paragraph{Warianty modelu.} Oprócz wariantu podstawowego badamy trzy modyfikacje:
+\begin{itemize}
+  \item \textbf{bloki dni o wspólnych wagach}: ten sam mały MLP (enkoder dnia) przetwarza osobno każdy z trzech dni wejściowych, a jego wyjścia razem z cechami niezależnymi od dnia (miasto, data) trafiają do dalszej części sieci. Taka sieć ma niepełne połączenia i mniej parametrów (hipoteza H5),
+  \item \textbf{predykcja dnia pośredniego}: pomocnicza sieć przewiduje na podstawie dni \win{I} pogodę w dniu \win{X}, a jej predykcja jest dodatkowym wejściem sieci przewidującej dzień \win{O}. Obie sieci uczymy kolejno albo łącznie (hipoteza H7),
+  \item \textbf{model wspólny dla obu zadań}: wspólne warstwy ukryte i dwa wyjścia (temperatura i logit wiatru), uczone z kosztem $L_{temp} + \lambda L_{wind}$ (hipoteza H8).
+\end{itemize}
 
 \paragraph{Funkcje kosztu.} Dla regresji porównamy MSE, MAE i funkcję Hubera \cite{huber1964robust}
 \begin{equation}
@@ -170,13 +177,18 @@ gdzie $e = y - \hat{y}$. Dla klasyfikacji stosujemy entropię krzyżową (BCE)
 \end{equation}
 liczoną bezpośrednio z logitu dla stabilności numerycznej.
 
-\paragraph{Uczenie.} Gradienty liczymy propagacją wsteczną \cite{rumelhart1986learning} na mini-batchach. Rozważamy trzy reguły aktualizacji wag $\theta$ z krokiem $\eta$, gdzie $\mathbf{g}_t$ to gradient funkcji kosztu na mini-batchu:
-\begin{itemize}
-  \item SGD: $\theta_{t+1} = \theta_t - \eta\, \mathbf{g}_t$,
-  \item SGD z momentum \cite{polyak1964some}: $\mathbf{v}_{t+1} = \mu \mathbf{v}_t + \mathbf{g}_t$, \ $\theta_{t+1} = \theta_t - \eta\, \mathbf{v}_{t+1}$,
-  \item Adam \cite{kingma2015adam}: wykładnicze średnie gradientu $\mathbf{m}_t$ i jego kwadratu $\mathbf{v}_t$ z korekcją obciążenia, $\theta_{t+1} = \theta_t - \eta\, \hat{\mathbf{m}}_t / (\sqrt{\hat{\mathbf{v}}_t} + \epsilon)$.
-\end{itemize}
-Wagi inicjalizujemy losowo, m.in. metodą Xaviera \cite{glorot2010understanding} (dla $\tanh$ i sigmoidu) oraz He \cite{he2015delving} (dla ReLU). Uczenie przerywamy, gdy wynik na zbiorze walidacyjnym przestaje się poprawiać (early stopping), i przywracamy najlepsze wagi. Szczegółowy opis metod uczenia znajdzie się w raporcie końcowym. Sieć składamy samodzielnie z warstw liniowych, a do liczenia gradientów i aktualizacji wag wykorzystujemy gotowe narzędzia biblioteczne.
+\paragraph{Uczenie.} Gradienty funkcji kosztu względem wag liczymy propagacją wsteczną \cite{rumelhart1986learning} na mini-batchach. Podstawowa reguła SGD aktualizuje wagi $\theta$ z krokiem $\eta$ zgodnie z $\theta_{t+1} = \theta_t - \eta\, \mathbf{g}_t$, gdzie $\mathbf{g}_t$ to gradient na mini-batchu. Stosujemy jej rozszerzenie Adam \cite{kingma2015adam}, które utrzymuje wykładnicze średnie gradientu i jego kwadratu
+\begin{equation}
+  \mathbf{m}_t = \beta_1 \mathbf{m}_{t-1} + (1 - \beta_1)\, \mathbf{g}_t, \qquad
+  \mathbf{v}_t = \beta_2 \mathbf{v}_{t-1} + (1 - \beta_2)\, \mathbf{g}_t^{2},
+\end{equation}
+koryguje ich obciążenie i wykonuje krok
+\begin{equation}
+  \hat{\mathbf{m}}_t = \frac{\mathbf{m}_t}{1 - \beta_1^{t}}, \qquad
+  \hat{\mathbf{v}}_t = \frac{\mathbf{v}_t}{1 - \beta_2^{t}}, \qquad
+  \theta_{t+1} = \theta_t - \eta\, \frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t} + \epsilon}.
+\end{equation}
+Dzięki temu każda waga ma własny, adaptacyjny krok uczenia. Wagi inicjalizujemy losowo metodą He \cite{he2015delving}, dopasowaną do funkcji aktywacji ReLU. Uczenie przerywamy, gdy wynik na zbiorze walidacyjnym przestaje się poprawiać (early stopping), i przywracamy najlepsze wagi. Szczegółowy opis metody uczenia znajdzie się w raporcie końcowym. Sieć składamy samodzielnie z warstw liniowych, a do liczenia gradientów i aktualizacji wag wykorzystujemy gotowe narzędzia biblioteczne.
 
 % ------------------------------------------------------------------
 \section{Hipotezy badawcze}
@@ -210,7 +222,7 @@ Wagi inicjalizujemy losowo, m.in. metodą Xaviera \cite{glorot2010understanding}
 
 \paragraph{Pozostałe.}
 \begin{description}[font=\normalfont\bfseries]
-  \item[H8.] Wspólny model dla obu zadań (wspólne warstwy ukryte i dwa wyjścia, koszt $L_{temp} + \lambda L_{wind}$) daje wyniki porównywalne z osobnymi modelami, a dla wiatru może je poprawić dzięki wspólnej reprezentacji.
+  \item[H8.] Model wspólny dla obu zadań daje wyniki porównywalne z osobnymi modelami, a dla wiatru może je poprawić dzięki wspólnej reprezentacji.
   \item[H9.] Rozrzut wyników między uruchomieniami z różnymi ziarnami losowymi jest mniejszy niż różnice między najlepszymi i najgorszymi wariantami w seriach E01-E07, więc wnioski z porównań są wiarygodne.
 \end{description}
 
@@ -247,12 +259,12 @@ Planowane serie eksperymentów zawiera tab.~\ref{tab:experiments}.
     \toprule
     Seria & Warianty & Hipoteza \\
     \midrule
-    E00 & predyktory odniesienia, model liniowy i regresja logistyczna (MLP bez warstw ukrytych) & - \\
+    E00 & predyktory odniesienia, model liniowy i regresja logistyczna & - \\
     E01 & koszt dla temperatury: MSE, MAE, Huber (kilka wartości $\delta$) & H4 \\
-    E02 & normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto & H1 \\
+    E02 & normalizacja wejść: brak, min-max, standaryzacja globalna i per miasto & H1 \\
     E03 & kodowanie miasta: brak, one-hot, współrzędne geograficzne & H2 \\
-    E04 & kodowanie celu temperatury: wartość bezwzględna, zmiana, standaryzacja per miasto & H3 \\
-    E05 & agregacja okna: spłaszczenie, statystyki, statystyki z ostatnim dniem, bloki dni ze wspólnymi wagami & H5, H6 \\
+    E04 & cel temperatury: wartość bezwzględna, zmiana, standaryzacja per miasto & H3 \\
+    E05 & agregacja okna: spłaszczenie, statystyki, statystyki z ostatnim dniem, bloki dni & H5, H6 \\
     E06 & dzień pośredni: model dwuetapowy, uczenie łączne, wariant diagnostyczny & H7 \\
     E07 & wspólny model dla obu zadań, kilka wartości $\lambda$ & H8 \\
     E08 & powtarzalność: konfiguracja bazowa dla co najmniej 10 ziaren & H9 \\
@@ -269,9 +281,9 @@ Program składa się z kilku niezależnych części, przez które kolejno przech
   \item \textbf{czyszczenie danych}: oznaczanie podejrzanych pomiarów jako brakujące,
   \item \textbf{agregacja dzienna}: wyznaczanie cech i celów dla każdego miasta i dnia,
   \item \textbf{budowa okien}: chronologiczny podział na zbiory i tworzenie okien \win{I I I X O},
-  \item \textbf{kodowanie}: normalizacja wejść, kodowanie miasta i daty, agregacja okna oraz kodowanie celów,
+  \item \textbf{kodowanie}: normalizacja wejść, agregacja okna, kodowanie miasta, daty i celów,
   \item \textbf{modele}: predyktory odniesienia i warianty sieci MLP,
-  \item \textbf{uczenie}: funkcje kosztu, optymalizatory i early stopping,
+  \item \textbf{uczenie}: funkcje kosztu, optymalizacja wag i early stopping,
   \item \textbf{ewaluacja}: metryki (odsetek trafień, MAE, RMSE, AUC), tabele i wykresy.
 \end{itemize}
 Całością steruje opis eksperymentu, który określa konfigurację bazową, badane warianty i ziarna losowe. Dla każdego uruchomienia zapisywane są konfiguracja, przebieg uczenia i końcowe metryki, co pozwala odtworzyć każdy wynik.

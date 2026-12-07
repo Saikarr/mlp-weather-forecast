@@ -289,8 +289,10 @@ Zasady: sieć składamy samodzielnie z `nn.Linear`, przepływ sygnału w `forwar
 
 **`models.py`**
 
-- [ ] [W] `MLP`: konfigurowalna lista rozmiarów warstw ukrytych (również pusta, czyli model liniowy), funkcja aktywacji (ReLU, tanh, sigmoid), jedno wyjście. Dla wiatru wyjście to logit (sigmoid jest stosowany w funkcji kosztu `BCEWithLogits` dla stabilności numerycznej i przy predykcji).
-- [ ] [W] Inicjalizacja wag wybierana w konfiguracji: domyślna PyTorch, Xavier (Glorot), He (Kaiming), rozkład normalny o zadanym odchyleniu. Biasy zerowe.
+- [ ] [W] `MLP`: konfigurowalna lista rozmiarów warstw ukrytych (również pusta, czyli model liniowy), aktywacja ReLU, jedno wyjście. Dla wiatru wyjście to logit (sigmoid jest stosowany w funkcji kosztu `BCEWithLogits` dla stabilności numerycznej i przy predykcji).
+- [ ] [O] Wybór funkcji aktywacji w konfiguracji (tanh, sigmoid) dla opcjonalnej serii E09.
+- [ ] [W] Inicjalizacja wag He (Kaiming), biasy zerowe.
+- [ ] [O] Inne inicjalizacje wybierane w konfiguracji (domyślna PyTorch, Xavier, rozkład normalny o zadanym odchyleniu) dla opcjonalnej serii E12.
 - [ ] [W] `DayBlockMLP` (uwspólnianie wag i niepełne połączenia): wspólny enkoder (mały MLP) stosowany osobno do każdego z 3 dni, sklejenie wyjść enkoderów z cechami statycznymi (miasto, data) i głowica MLP.
 - [ ] [W] `MultiTaskMLP`: wspólny tułów + dwie głowice (temperatura - wyjście liniowe, wiatr - logit). Koszt: $L = L_{temp} + \lambda \cdot L_{wind}$.
 - [ ] [W] Model dwuetapowy z dniem pośrednim: model A przewiduje cechy dnia `X` (np. średnią temperaturę, maksymalny wiatr) z dni `I`, model B dostaje dni `I` + predykcję dla `X` i przewiduje `O`. Warianty:
@@ -312,7 +314,8 @@ Branch: `feature/training-loop`.
 
 **`training.py`**
 
-- [ ] [W] Optymalizatory z konfiguracji: SGD, SGD z momentum (opcjonalnie Nesterov), Adam. Opcjonalnie weight decay (L2).
+- [ ] [W] Optymalizator Adam z parametrami z konfiguracji (lr, opcjonalnie weight decay).
+- [ ] [O] SGD i SGD z momentum dla opcjonalnej serii E13.
 - [ ] [W] Pętla uczenia na mini-batchach z losowym tasowaniem kontrolowanym seedem.
 - [ ] [W] Po każdej epoce: strata train i val, główna metryka na val (odsetek trafień / AUC), zapis do historii.
 - [ ] [W] Early stopping według straty lub głównej metryki na val (`patience`), przywrócenie najlepszych wag.
@@ -414,7 +417,7 @@ Struktura (wymagana): streszczenie, wstęp, część główna, podsumowanie z wn
 - [ ] [W] Streszczenie.
 - [ ] [W] Wstęp: opis problemu zrozumiały bez znajomości treści zadania, cel pracy.
 - [ ] [W] Dane: źródło, opis zmiennych, EDA, czyszczenie, agregacja dzienna, okno `I I I X O`, podział chronologiczny i unikanie przecieków.
-- [ ] [W] Opis sieci i implementacji: budowa MLP, propagacja wsteczna, funkcje aktywacji, inicjalizacja wag, funkcje kosztu, warianty architektur (bloki dni, multitask, dzień pośredni), struktura programu.
+- [ ] [W] Opis sieci i implementacji: budowa MLP, propagacja wsteczna, funkcja aktywacji, inicjalizacja wag, funkcje kosztu, warianty architektur (bloki dni, multitask, dzień pośredni), struktura programu.
 - [ ] [W] **Szczegółowy opis metod uczenia** (brak oznacza niezaliczenie): SGD na mini-batchach, momentum, Adam (wzory aktualizacji, znaczenie hiperparametrów, uzasadnienie wyboru), early stopping, ewentualnie weight decay.
 - [ ] [W] Hipotezy badawcze.
 - [ ] [W] Opis eksperymentów: pełna konfiguracja i uzasadnienie każdej serii.
@@ -422,7 +425,7 @@ Struktura (wymagana): streszczenie, wstęp, część główna, podsumowanie z wn
 - [ ] [W] Model końcowy i wyniki na zbiorze testowym, porównanie z baseline'ami.
 - [ ] [W] Powtarzalność: wersja programu (hash commita), seedy, podział danych, parametry modeli, sposób uruchomienia.
 - [ ] [W] Podsumowanie z wnioskami (które hipotezy się potwierdziły, ograniczenia, możliwe dalsze kroki).
-- [ ] [W] Bibliografia: każda pozycja cytowana w tekście (np. propagacja wsteczna, Adam, inicjalizacja Xavier i He, funkcja Hubera, ROC / AUC, źródło zbioru danych). Pozycje do weryfikacji przed dodaniem.
+- [ ] [W] Bibliografia: każda pozycja cytowana w tekście (np. propagacja wsteczna, Adam, inicjalizacja He, funkcja Hubera, ROC / AUC, źródło zbioru danych). Pozycje do weryfikacji przed dodaniem.
 - [ ] [W] Kontrola: każdy przeprowadzony eksperyment jest opisany w raporcie (nieopisane nie są brane pod uwagę przy ocenie).
 
 ### Etap 12. Prezentacja
@@ -506,7 +509,7 @@ Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfiko
 - **Jeden czynnik naraz:** każda seria zmienia jeden aspekt konfiguracji bazowej. Jeśli po serii zmieniamy konfigurację bazową na zwycięski wariant, odnotowujemy to w dzienniku eksperymentów i w raporcie.
 - **Wiele seedów:** każdy wariant uruchamiamy dla co najmniej 5 seedów (losowa inicjalizacja wag i kolejność mini-batchy). Raportujemy średnią i odchylenie standardowe. Różnice mniejsze niż rozrzut między seedami traktujemy jako nieistotne.
 - **Wybór na val, ocena na test:** wszystkie decyzje (warianty, hiperparametry, early stopping) podejmujemy na zbiorze walidacyjnym. Zbiór testowy służy tylko do końcowej ewaluacji w etapie 10.
-- **Brak przecieków:** statystyki kodowania tylko z train, okna nie przekraczają granic zbiorów, dzień `X` nigdy nie jest wejściem (poza wyraźnie oznaczonym wariantem diagnostycznym w E11).
+- **Brak przecieków:** statystyki kodowania tylko z train, okna nie przekraczają granic zbiorów, dzień `X` nigdy nie jest wejściem (poza wyraźnie oznaczonym wariantem diagnostycznym w E06).
 - **Uczciwe porównania architektur:** przy porównaniu architektur podajemy liczbę parametrów, a tam gdzie ma to sens, porównujemy modele o podobnej liczbie parametrów.
 - **Powtarzalność:** każde uruchomienie zapisuje pełną konfigurację, seed, hash commita i wersje bibliotek. Eksperymenty do raportu uruchamiamy z czystego (zacommitowanego) stanu repozytorium.
 - **Dziennik:** każda seria ma wpis w `notes/experiments_log.md`.
@@ -526,9 +529,9 @@ Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfiko
 - [x] Wartość `min_hours` i reguły czyszczenia danych (`min_hours = 18`, reguły w `notes/eda.md`).
 - [x] Definicja doby (UTC, bez konwersji na czas lokalny).
 - [ ] Ostateczny podział train / val (proponowany: val = 12.2015 - 11.2016).
-- [ ] Liczba seedów (proponowane: 5, w E15 co najmniej 10).
+- [ ] Liczba seedów (proponowane: 5, w E08 co najmniej 10).
 - [ ] Czy uwzględniamy opis pogody (`weather_description`) jako cechę i jak grupujemy kategorie.
 - [x] Sposób kompilacji LaTeX (lokalnie: MiKTeX + `latexmk`, `pdflatex`, `biber`; PDF commitowany do repozytorium).
 - [ ] Terminy kamieni milowych.
 - [ ] Źródło zbioru danych do bibliografii (w konspekcie: Kaggle, Historical Hourly Weather Data 2012-2017; do potwierdzenia z treścią zadania).
-- [ ] Autorzy na stronie tytułowej konspektu (obecnie placeholder).
+- [x] Autorzy na stronie tytułowej konspektu (Marcin Falkowski, Antoni Kingston).

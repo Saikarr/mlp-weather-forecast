@@ -29,15 +29,17 @@ Pomiary godzinowe z 36 miast (USA, Kanada, Izrael) w folderze `data/`: temperatu
 - Brak przecieków informacji (chronologiczny podział, statystyki normalizacji liczone tylko na zbiorze treningowym).
 - Powtarzalność: wiele uruchomień z różnymi seedami, zapis wersji kodu, seedów, podziału danych i parametrów.
 
-## Obszary badań (hipotezy)
+## Obszary badań (hipotezy H1 - H9)
 
-- kodowanie danych wejściowych i wyjściowych (normalizacja globalna / per miasto, kodowanie miasta, kodowanie celu),
-- funkcje kosztu (MSE, MAE, Huber; BCE),
-- architektura sieci (liczba warstw i neuronów, inicjalizacja wag, uwspólnianie wag),
-- funkcje aktywacji (ReLU, tanh, sigmoid),
-- agregacja danych z okna (spłaszczanie, statystyki, bloki dni ze wspólnymi wagami),
-- predykcja dnia pośredniego `X` jako wejście do predykcji dnia `O` (opcjonalnie),
-- osobne modele vs jeden model z dwoma wyjściami (multitask).
+- kodowanie danych wejściowych i wyjściowych (normalizacja globalna / per miasto, kodowanie miasta, kodowanie celu temperatury),
+- funkcje kosztu dla temperatury (MSE, MAE, Huber),
+- architektura sieci (bloki dni ze wspólnymi wagami),
+- agregacja danych z okna (spłaszczanie, statystyki),
+- predykcja dnia pośredniego `X` jako wejście do predykcji dnia `O`,
+- osobne modele vs jeden model z dwoma wyjściami (multitask),
+- powtarzalność wyników między seedami.
+
+Opcjonalnie, jeśli starczy czasu: funkcje aktywacji, liczba warstw i neuronów, inicjalizacja wag, optymalizatory, ważenie klas w BCE (hipotezy HO1 - HO5 w planie).
 
 ## Technologie
 
