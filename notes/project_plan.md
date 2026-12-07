@@ -8,7 +8,7 @@ Oznaczenia priorytetów:
 - **[Z]** - zalecane, robimy, jeśli starczy czasu (wzmacniają raport),
 - **[O]** - opcjonalne, można pominąć bez szkody dla zaliczenia.
 
-Część wymogów badawczych z polecenia (sekcja 4) nie jest obowiązkowa. Hipotezy w konspekcie muszą jednak obejmować wszystkie sześć obszarów z polecenia (kodowanie, miary błędu, architektury, aktywacje, agregacja, dzień pośredni). Eksperymenty dla obszarów oznaczonych [O] można ograniczyć lub pominąć, odnotowując to w raporcie.
+Część wymogów badawczych z polecenia (sekcja 4) nie jest obowiązkowa. Hipotezy w konspekcie (H1 - H9) obejmują kodowanie danych, miary błędu, architekturę (bloki dni, model wspólny), agregację okna, dzień pośredni i powtarzalność. Funkcje aktywacji i pozostałe pytania o architekturę są hipotezami opcjonalnymi (sekcja 5). Eksperymenty dla obszarów oznaczonych [O] można ograniczyć lub pominąć, odnotowując to w raporcie.
 
 ---
 
@@ -244,9 +244,9 @@ Wszystkie statystyki (średnie, odchylenia, min, max) liczone wyłącznie na zbi
 - [ ] [W] Kodowanie miasta: brak, one-hot (36 wejść), numeryczne (znormalizowana szerokość i długość geograficzna).
 - [ ] [W] Kodowanie daty dnia `O`: dzień roku jako $\sin$ i $\cos$ (data jest znana z góry, więc nie jest przeciekiem).
 - [ ] [W] Agregacja okna (wariant wybierany w konfiguracji):
-  - `flatten` - sklejenie cech 3 dni w jeden wektor,
-  - `stats` - dla każdej cechy: średnia, minimum, maksimum i trend (różnica dzień $t-1$ minus dzień $t-3$) z 3 dni,
-  - `stats_last` - `stats` + pełne cechy ostatniego dnia wejściowego,
+  - `flatten` - sklejenie cech 3 dni w jeden wektor (27 wejść pogodowych),
+  - `mean_trend` - dla każdej cechy średnia z 3 dni i trend (różnica dzień $t-1$ minus dzień $t-3$), 18 wejść pogodowych,
+  - `mean` - dla każdej cechy tylko średnia z 3 dni, 9 wejść pogodowych,
   - `blocks` - tensor [3 dni x cechy] dla modelu z blokami o wspólnych wagach.
 - [ ] [W] Kodowanie celu temperatury:
   - wartość bezwzględna, standaryzowana globalnie,
@@ -365,7 +365,7 @@ Każda seria: plik `configs/experiments/eNN_<nazwa>.toml`, uruchomienie, tabela 
 | E02 | Normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto | H1 | [W] | tak |
 | E03 | Kodowanie miasta: brak, one-hot, współrzędne geograficzne | H2 | [W] | |
 | E04 | Kodowanie celu temperatury: wartość bezwzględna, delta, standaryzacja per miasto; dla wiatru [O]: klasyfikacja vs regresja prędkości | H3 | [W] | tak |
-| E05 | Agregacja okna: `flatten`, `stats`, `stats_last`, `blocks` (`DayBlockMLP`, wspólne wagi) | H5, H6 | [W] | |
+| E05 | Agregacja okna: `flatten`, `mean_trend`, `mean`, `blocks` (`DayBlockMLP`, wspólne wagi) | H5, H6 | [W] | |
 | E06 | Dzień pośredni `X`: bez, model dwuetapowy (A zamrożony), uczenie łączne, wariant diagnostyczny z prawdziwym `X` | H7 | [W] | |
 | E07 | Multitask vs osobne modele, kilka wartości $\lambda$ | H8 | [W] | |
 | E08 | Powtarzalność: konfiguracja bazowa dla 10+ seedów, rozkład wyników; [O] osobny wpływ seeda inicjalizacji wag i seeda kolejności mini-batchy | H9 | [W] | |
@@ -462,7 +462,7 @@ Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfiko
 
 **Agregacja danych wejściowych**
 
-- **H6.** Agregacja statystyczna okna (średnia, min, max, trend) zmniejsza liczbę wejść bez istotnej utraty jakości, a połączenie statystyk z pełnymi cechami ostatniego dnia daje najlepszy wynik spośród wariantów agregacji.
+- **H6.** Agregacja okna do średniej i trendu każdej cechy (różnicy między ostatnim i pierwszym dniem wejściowym) zmniejsza liczbę wejść pogodowych z 27 do 18 bez istotnej utraty jakości. Pominięcie trendu (sama średnia, 9 wejść) wyraźnie pogarsza wyniki, ponieważ gubi kierunek zmian pogody.
 
 **Dzień pośredni**
 

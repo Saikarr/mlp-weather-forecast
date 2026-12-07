@@ -34,7 +34,7 @@ Pomiary godzinowe z 36 miast (USA, Kanada, Izrael) w folderze `data/`: temperatu
 - kodowanie danych wejściowych i wyjściowych (normalizacja globalna / per miasto, kodowanie miasta, kodowanie celu temperatury),
 - funkcje kosztu dla temperatury (MSE, MAE, Huber),
 - architektura sieci (bloki dni ze wspólnymi wagami),
-- agregacja danych z okna (spłaszczanie, statystyki),
+- agregacja danych z okna (spłaszczanie, średnia i trend),
 - predykcja dnia pośredniego `X` jako wejście do predykcji dnia `O`,
 - osobne modele vs jeden model z dwoma wyjściami (multitask),
 - powtarzalność wyników między seedami.
