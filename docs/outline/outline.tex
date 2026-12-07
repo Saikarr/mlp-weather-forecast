@@ -212,7 +212,7 @@ Dzięki temu każda waga ma własny, adaptacyjny krok uczenia. Wagi inicjalizuje
 
 \paragraph{Agregacja danych wejściowych.}
 \begin{description}[font=\normalfont\bfseries]
-  \item[H6.] Agregacja statystyczna okna (średnia, minimum, maksimum i trend z trzech dni) zmniejsza liczbę wejść bez istotnej utraty jakości. Najlepszy wynik spośród wariantów agregacji da połączenie statystyk z pełnymi cechami ostatniego dnia wejściowego.
+  \item[H6.] Agregacja okna do średniej i trendu każdej cechy (różnicy między ostatnim i pierwszym dniem wejściowym) zmniejsza liczbę wejść pogodowych z 27 do 18 bez istotnej utraty jakości. Pominięcie trendu (sama średnia, 9 wejść) wyraźnie pogarsza wyniki, ponieważ gubi kierunek zmian pogody.
 \end{description}
 
 \paragraph{Predykcja dnia pośredniego.}
@@ -264,7 +264,7 @@ Planowane serie eksperymentów zawiera tab.~\ref{tab:experiments}.
     E02 & normalizacja wejść: brak, min-max, standaryzacja globalna i per miasto & H1 \\
     E03 & kodowanie miasta: brak, one-hot, współrzędne geograficzne & H2 \\
     E04 & cel temperatury: wartość bezwzględna, zmiana, standaryzacja per miasto & H3 \\
-    E05 & agregacja okna: spłaszczenie, statystyki, statystyki z ostatnim dniem, bloki dni & H5, H6 \\
+    E05 & agregacja okna: spłaszczenie, średnia i trend, sama średnia, bloki dni & H5, H6 \\
     E06 & dzień pośredni: model dwuetapowy, uczenie łączne, wariant diagnostyczny & H7 \\
     E07 & wspólny model dla obu zadań, kilka wartości $\lambda$ & H8 \\
     E08 & powtarzalność: konfiguracja bazowa dla co najmniej 10 ziaren & H9 \\
