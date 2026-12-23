@@ -90,7 +90,7 @@ latexmk -pdf outline.tex
 src/weather_mlp/   Python package
 scripts/           command line scripts
 tests/             pytest test suite
-docs/              outline, report and presentation
+docs/              outline and report
 notes/             project notes and plans
 data/              dataset (not tracked)
 ```

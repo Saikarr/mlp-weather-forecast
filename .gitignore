@@ -24,9 +24,6 @@ results/
 *.synctex.gz
 *.fdb_latexmk
 *.fls
-*.nav
-*.snm
-*.vrb
 
 # Editors and OS
 .vscode/

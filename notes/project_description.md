@@ -43,13 +43,13 @@ Opcjonalnie, jeśli starczy czasu: funkcje aktywacji, liczba warstw i neuronów,
 
 ## Technologie
 
-Python, PyTorch, uv, ruff, pytest. Eksperymenty uruchamiane skryptami z plikami konfiguracyjnymi. Konspekt, raport i prezentacja w LaTeX.
+Python, PyTorch, uv, ruff, pytest. Eksperymenty uruchamiane skryptami z plikami konfiguracyjnymi. Konspekt i raport w LaTeX.
 
 ## Plan realizacji (w skrócie)
 
 1. **Konspekt** - opis problemu, wstępna analiza danych, hipotezy, plan badań, architektura programu.
 2. **Prototyp** - pipeline danych, baseline'y, sieć MLP, pętla uczenia, infrastruktura eksperymentów.
 3. **Wyniki częściowe** - pierwsze serie eksperymentów i wstępna analiza.
-4. **Oddanie końcowe** - pozostałe eksperymenty, model końcowy, raport i prezentacja.
+4. **Oddanie końcowe** - pozostałe eksperymenty, model końcowy i raport.
 
 Szczegółowy plan: [project_plan.md](project_plan.md).

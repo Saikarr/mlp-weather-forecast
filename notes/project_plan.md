@@ -19,7 +19,7 @@ Część wymogów badawczych z polecenia (sekcja 4) nie jest obowiązkowa. Hipot
 | Framework | PyTorch: `nn.Linear` + własny `forward`, autograd do propagacji wstecznej, `torch.optim` (SGD, momentum, Adam) |
 | Cele predykcji | Bazowo dwa osobne modele (temperatura, wiatr). Multitask (wspólne warstwy + dwie głowice) jako hipoteza badawcza |
 | Eksperymenty | Skrypty + pliki konfiguracyjne TOML (wczytywane przez `tomllib` z biblioteki standardowej, bez dodatkowej zależności) |
-| Konspekt, raport, prezentacja | LaTeX (prezentacja w Beamer), język polski |
+| Konspekt, raport | LaTeX, język polski |
 | Narzędzia | uv, ruff (lint + format), pytest |
 | Podział danych | Chronologiczny. Walidacja wydzielona z końca zbioru treningowego. Zbiór testowy używany tylko do końcowej ewaluacji |
 
@@ -96,7 +96,6 @@ mlp-weather-forecast/
   docs/
     outline/                    konspekt (LaTeX)
     report/                     raport końcowy (LaTeX, figures/, references.bib)
-    presentation/               prezentacja (Beamer)
 ```
 
 Struktura może się zmieniać w trakcie implementacji, ale każda istotna zmiana powinna zostać uzgodniona i naniesiona w tym pliku.
@@ -139,7 +138,7 @@ Mapowanie na harmonogram z polecenia:
 | 1. Konspekt | 0, 1, 2, 3 |
 | 2. Wstępna implementacja (prototyp) | 4, 5, 6, 7, 8 |
 | 3. Wyniki częściowe | 9 (serie oznaczone jako "wyniki częściowe") |
-| 4. Oddanie końcowe | 9 (pozostałe serie), 10, 11, 12 |
+| 4. Oddanie końcowe | 9 (pozostałe serie), 10, 11 |
 
 Terminy kamieni milowych: do uzupełnienia.
 
@@ -412,7 +411,7 @@ Branch: `feature/final-model`.
 
 Branch: `feature/report`. Pliki: `docs/report/report.tex`, `docs/report/references.bib`, `docs/report/figures/`.
 
-Struktura (wymagana): streszczenie, wstęp, część główna, podsumowanie z wnioskami, bibliografia.
+Struktura (wymagana): streszczenie, wstęp, część główna, podsumowanie z wnioskami, bibliografia. Na zajęciach prezentujemy sam raport, bez osobnych slajdów.
 
 - [ ] [W] Streszczenie.
 - [ ] [W] Wstęp: opis problemu zrozumiały bez znajomości treści zadania, cel pracy.
@@ -427,16 +426,6 @@ Struktura (wymagana): streszczenie, wstęp, część główna, podsumowanie z wn
 - [ ] [W] Podsumowanie z wnioskami (które hipotezy się potwierdziły, ograniczenia, możliwe dalsze kroki).
 - [ ] [W] Bibliografia: każda pozycja cytowana w tekście (np. propagacja wsteczna, Adam, inicjalizacja He, funkcja Hubera, ROC / AUC, źródło zbioru danych). Pozycje do weryfikacji przed dodaniem.
 - [ ] [W] Kontrola: każdy przeprowadzony eksperyment jest opisany w raporcie (nieopisane nie są brane pod uwagę przy ocenie).
-
-### Etap 12. Prezentacja
-
-Branch: `feature/presentation`. Plik: `docs/presentation/presentation.tex` (Beamer).
-
-- [ ] [W] Problem i dane (krótko).
-- [ ] [W] Sieć i metoda uczenia.
-- [ ] [W] Hipotezy i najważniejsze eksperymenty.
-- [ ] [W] Wyniki końcowe vs baseline'y.
-- [ ] [W] Wnioski.
 
 ---
 
