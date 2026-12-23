@@ -229,11 +229,11 @@ Dzięki temu każda waga ma własny, adaptacyjny krok uczenia. Wagi inicjalizuje
 % ------------------------------------------------------------------
 \section{Plan badań}
 
-\paragraph{Protokół.} Wychodzimy od konfiguracji bazowej (tab.~\ref{tab:base}) i w każdej serii zmieniamy jeden jej aspekt. Każdy wariant uczymy co najmniej 5 razy z różnymi ziarnami losowymi, które wpływają na inicjalizację wag i kolejność mini-batchy. Raportujemy średnią i odchylenie standardowe, a różnice mniejsze niż rozrzut między ziarnami uznajemy za nieistotne. Wszystkie decyzje (wybór wariantów i hiperparametrów, early stopping) podejmujemy na zbiorze walidacyjnym. Zbiór testowy wykorzystujemy jednorazowo do oceny modelu końcowego i predyktorów odniesienia. Każde uruchomienie zapisuje pełną konfigurację, ziarno, wersję programu (hash commita) i wersje bibliotek, a wyniki obejmują krzywe strat i metryk w kolejnych epokach.
+\paragraph{Protokół.} Wychodzimy od konfiguracji bazowej (tab.~\ref{tab:base}) i w każdej serii zmieniamy jeden jej aspekt (wyjątek: wariant E02 z wejściami i celem per miasto, żeby ich skale były zgodne). Każdy wariant uczymy co najmniej 5 razy z różnymi ziarnami losowymi, które wpływają na inicjalizację wag i kolejność mini-batchy. Raportujemy średnią i odchylenie standardowe, a różnice mniejsze niż rozrzut między ziarnami uznajemy za nieistotne. Wszystkie decyzje (wybór wariantów i hiperparametrów, early stopping) podejmujemy na zbiorze walidacyjnym. Zbiór testowy wykorzystujemy jednorazowo do oceny modelu końcowego i predyktorów odniesienia. Każde uruchomienie zapisuje pełną konfigurację, ziarno, wersję programu (hash commita) i wersje bibliotek, a wyniki obejmują krzywe strat i metryk w kolejnych epokach.
 
 \begin{table}[ht]
   \centering
-  \caption{Proponowana konfiguracja bazowa (wspólna dla obu zadań, z wyjątkiem celu i funkcji kosztu).}
+  \caption{Proponowana konfiguracja bazowa (wspólna dla obu zadań poza celem i funkcją kosztu).}
   \label{tab:base}
   \begin{tabularx}{0.9\textwidth}{lY}
     \toprule
@@ -261,7 +261,7 @@ Planowane serie eksperymentów zawiera tab.~\ref{tab:experiments}.
     \midrule
     E00 & predyktory odniesienia, model liniowy i regresja logistyczna & - \\
     E01 & koszt dla temperatury: MSE, MAE, Huber (kilka wartości $\delta$) & H4 \\
-    E02 & normalizacja wejść: brak, min-max, standaryzacja globalna i per miasto & H1 \\
+    E02 & normalizacja wejść: brak, min-max, globalna, per miasto, per miasto razem z celem & H1 \\
     E03 & kodowanie miasta: brak, one-hot, współrzędne geograficzne & H2 \\
     E04 & cel temperatury: wartość bezwzględna, zmiana, standaryzacja per miasto & H3 \\
     E05 & agregacja okna: spłaszczenie, średnia i trend, sama średnia, bloki dni & H5, H6 \\

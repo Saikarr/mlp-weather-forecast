@@ -362,7 +362,7 @@ Każda seria: plik `configs/experiments/eNN_<nazwa>.toml`, uruchomienie, tabela 
 | --- | --- | --- | --- | --- |
 | E00 | Baseline'y (persistence, klimatologia, model liniowy / logistyczny) | punkt odniesienia | [W] | tak |
 | E01 | Funkcje kosztu (temperatura): MSE, MAE, Huber dla kilku wartości $\delta$ | H4 | [W] | tak |
-| E02 | Normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto | H1 | [W] | tak |
+| E02 | Normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto, standaryzacja per miasto razem z celem temperatury per miasto | H1 | [W] | tak |
 | E03 | Kodowanie miasta: brak, one-hot, współrzędne geograficzne | H2 | [W] | |
 | E04 | Kodowanie celu temperatury: wartość bezwzględna, delta, standaryzacja per miasto; dla wiatru [O]: klasyfikacja vs regresja prędkości | H3 | [W] | tak |
 | E05 | Agregacja okna: `flatten`, `mean_trend`, `mean`, `blocks` (`DayBlockMLP`, wspólne wagi) | H5, H6 | [W] | |
@@ -496,7 +496,7 @@ Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfiko
 
 ### 6.2. Zasady
 
-- **Jeden czynnik naraz:** każda seria zmienia jeden aspekt konfiguracji bazowej. Jeśli po serii zmieniamy konfigurację bazową na zwycięski wariant, odnotowujemy to w dzienniku eksperymentów i w raporcie.
+- **Jeden czynnik naraz:** każda seria zmienia jeden aspekt konfiguracji bazowej. Wyjątek: jeden wariant E02 (tylko temperatura) standaryzuje per miasto jednocześnie wejścia i cel, bo przy celu globalnym niedopasowanie skal mogłoby zafałszować ocenę H1. Porównujemy go z wariantem E04 z celem per miasto i wejściami standaryzowanymi globalnie, więc różnią się tylko normalizacją wejść. Jeśli po serii zmieniamy konfigurację bazową na zwycięski wariant, odnotowujemy to w dzienniku eksperymentów i w raporcie.
 - **Wiele seedów:** każdy wariant uruchamiamy dla co najmniej 5 seedów (losowa inicjalizacja wag i kolejność mini-batchy). Raportujemy średnią i odchylenie standardowe. Różnice mniejsze niż rozrzut między seedami traktujemy jako nieistotne.
 - **Wybór na val, ocena na test:** wszystkie decyzje (warianty, hiperparametry, early stopping) podejmujemy na zbiorze walidacyjnym. Zbiór testowy służy tylko do końcowej ewaluacji w etapie 10.
 - **Brak przecieków:** statystyki kodowania tylko z train, okna nie przekraczają granic zbiorów, dzień `X` nigdy nie jest wejściem (poza wyraźnie oznaczonym wariantem diagnostycznym w E06).

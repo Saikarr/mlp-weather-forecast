@@ -44,7 +44,7 @@ Regresja liniowa (najmniejsze kwadraty) na zakodowanych cechach, odsetek trafie�
 
 Dwa wnioski:
 
-- Przy standaryzacji wejść per miasto i celu standaryzowanym globalnie model musi dla każdego miasta sam odtworzyć skalę temperatury. Model liniowy tego nie potrafi, a sieć może mieć z tym trudność. Wynik wariantu per miasto w E02 (H1) może więc zależeć od kodowania celu (E04, H3).
+- Przy standaryzacji wejść per miasto i celu standaryzowanym globalnie model musi dla każdego miasta sam odtworzyć skalę temperatury. Model liniowy tego nie potrafi, a sieć może mieć z tym trudność. Wynik wariantu per miasto w E02 (H1) może więc zależeć od kodowania celu (E04, H3). Dlatego seria E02 dostała w planie i konspekcie piąty wariant: wejścia i cel temperatury per miasto. Jego punktem odniesienia jest wariant E04 z celem per miasto i wejściami standaryzowanymi globalnie.
 - Osobna regresja liniowa dla każdego miasta daje 55.9%. To mocniejszy punkt odniesienia niż persistence i klimatologia.
 
 ## Pliki
@@ -60,7 +60,8 @@ Zmienione:
 - `src/weather_mlp/daily.py` - `build_all_daily`: jedna tabela dzienna z plików train i test.
 - `scripts/eda.py` - używa `windows.py` zamiast własnej kopii podziału i okien. Wykresy i tabele są identyczne jak wcześniej.
 - `README.md` - opis podziału, okien i kodowania.
-- `notes/project_plan.md` - odznaczony etap 4, usunięty etap prezentacji, zamiana na tensory w etapie 7.
+- `notes/project_plan.md` - odznaczony etap 4, usunięty etap prezentacji, zamiana na tensory w etapie 7, piąty wariant E02.
+- `docs/outline/outline.tex`, `docs/outline/outline.pdf` - piąty wariant E02 i wyjątek od zasady jednego czynnika w protokole.
 - `notes/project_description.md`, `.gitignore` - usunięte wzmianki o prezentacji.
 
 ## Testy
