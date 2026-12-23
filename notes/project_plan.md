@@ -19,7 +19,7 @@ Część wymogów badawczych z polecenia (sekcja 4) nie jest obowiązkowa. Hipot
 | Framework | PyTorch: `nn.Linear` + własny `forward`, autograd do propagacji wstecznej, `torch.optim` (SGD, momentum, Adam) |
 | Cele predykcji | Bazowo dwa osobne modele (temperatura, wiatr). Multitask (wspólne warstwy + dwie głowice) jako hipoteza badawcza |
 | Eksperymenty | Skrypty + pliki konfiguracyjne TOML (wczytywane przez `tomllib` z biblioteki standardowej, bez dodatkowej zależności) |
-| Konspekt, raport, prezentacja | LaTeX (prezentacja w Beamer), język polski |
+| Konspekt, raport | LaTeX, język polski |
 | Narzędzia | uv, ruff (lint + format), pytest |
 | Podział danych | Chronologiczny. Walidacja wydzielona z końca zbioru treningowego. Zbiór testowy używany tylko do końcowej ewaluacji |
 
@@ -96,7 +96,6 @@ mlp-weather-forecast/
   docs/
     outline/                    konspekt (LaTeX)
     report/                     raport końcowy (LaTeX, figures/, references.bib)
-    presentation/               prezentacja (Beamer)
 ```
 
 Struktura może się zmieniać w trakcie implementacji, ale każda istotna zmiana powinna zostać uzgodniona i naniesiona w tym pliku.
@@ -139,7 +138,7 @@ Mapowanie na harmonogram z polecenia:
 | 1. Konspekt | 0, 1, 2, 3 |
 | 2. Wstępna implementacja (prototyp) | 4, 5, 6, 7, 8 |
 | 3. Wyniki częściowe | 9 (serie oznaczone jako "wyniki częściowe") |
-| 4. Oddanie końcowe | 9 (pozostałe serie), 10, 11, 12 |
+| 4. Oddanie końcowe | 9 (pozostałe serie), 10, 11 |
 
 Terminy kamieni milowych: do uzupełnienia.
 
@@ -223,42 +222,42 @@ Branch: `feature/windows-and-features`. Zależności: `numpy` (jeśli nie wystar
 
 **`windows.py`**
 
-- [ ] [W] Podział chronologiczny po datach:
+- [x] [W] Podział chronologiczny po datach:
   - train: 01.10.2012 - 30.11.2015,
   - val: 01.12.2015 - 30.11.2016 (pełny rok, wszystkie pory roku),
   - test: 01.12.2016 - 30.11.2017.
-- [ ] [W] Budowa okien dla każdego miasta: dni $t-3, t-2, t-1$ (wejścia `I`), $t$ (`X`, pomijany), $t+1$ (`O`, cel). Okno należy do zbioru tylko wtedy, gdy wszystkie 5 dni leży w jego zakresie dat (to automatycznie tworzy przerwę między zbiorami i usuwa przeciek przez nachodzące okna).
-- [ ] [W] Odrzucanie okien z brakującymi dniami wejściowymi lub brakującym celem. Dzień `X` nie musi być kompletny (chyba że jest celem pomocniczym w wariancie z dniem pośrednim).
-- [ ] [W] Okna przechowywane jako indeksy (miasto, data dnia `O`), żeby różne kodowania cech nie wymagały ponownego budowania okien.
-- [ ] [W] Testy: poprawne przesunięcia dni, brak dnia `X` w wejściach, brak okien przekraczających granice zbiorów, żadna data celu ze zbioru val/test nie pojawia się w train.
+- [x] [W] Budowa okien dla każdego miasta: dni $t-3, t-2, t-1$ (wejścia `I`), $t$ (`X`, pomijany), $t+1$ (`O`, cel). Okno należy do zbioru tylko wtedy, gdy wszystkie 5 dni leży w jego zakresie dat (to automatycznie tworzy przerwę między zbiorami i usuwa przeciek przez nachodzące okna).
+- [x] [W] Odrzucanie okien z brakującymi dniami wejściowymi lub brakującym celem. Dzień `X` nie musi być kompletny (chyba że jest celem pomocniczym w wariancie z dniem pośrednim).
+- [x] [W] Okna przechowywane jako indeksy (miasto, data dnia `O`), żeby różne kodowania cech nie wymagały ponownego budowania okien.
+- [x] [W] Testy: poprawne przesunięcia dni, brak dnia `X` w wejściach, brak okien przekraczających granice zbiorów, żadna data celu ze zbioru val/test nie pojawia się w train.
 
 **`features.py`**
 
 Wszystkie statystyki (średnie, odchylenia, min, max) liczone wyłącznie na zbiorze treningowym i zapisywane razem z wynikami.
 
-- [ ] [W] Normalizacja cech liczbowych (wariant wybierany w konfiguracji):
+- [x] [W] Normalizacja cech liczbowych (wariant wybierany w konfiguracji):
   - brak,
   - min-max globalna,
   - standaryzacja globalna,
   - standaryzacja per miasto.
-- [ ] [W] Kodowanie miasta: brak, one-hot (36 wejść), numeryczne (znormalizowana szerokość i długość geograficzna).
-- [ ] [W] Kodowanie daty dnia `O`: dzień roku jako $\sin$ i $\cos$ (data jest znana z góry, więc nie jest przeciekiem).
-- [ ] [W] Agregacja okna (wariant wybierany w konfiguracji):
+- [x] [W] Kodowanie miasta: brak, one-hot (36 wejść), numeryczne (znormalizowana szerokość i długość geograficzna).
+- [x] [W] Kodowanie daty dnia `O`: dzień roku jako $\sin$ i $\cos$ (data jest znana z góry, więc nie jest przeciekiem).
+- [x] [W] Agregacja okna (wariant wybierany w konfiguracji):
   - `flatten` - sklejenie cech 3 dni w jeden wektor (27 wejść pogodowych),
   - `mean_trend` - dla każdej cechy średnia z 3 dni i trend (różnica dzień $t-1$ minus dzień $t-3$), 18 wejść pogodowych,
   - `mean` - dla każdej cechy tylko średnia z 3 dni, 9 wejść pogodowych,
   - `blocks` - tensor [3 dni x cechy] dla modelu z blokami o wspólnych wagach.
-- [ ] [W] Kodowanie celu temperatury:
+- [x] [W] Kodowanie celu temperatury:
   - wartość bezwzględna, standaryzowana globalnie,
   - różnica względem średniej temperatury ostatniego dnia wejściowego (delta),
   - standaryzacja per miasto.
   Każde kodowanie ma funkcję odwrotną, a metryki liczymy zawsze w stopniach C.
-- [ ] [W] Kodowanie celu wiatru: binarne {0, 1}.
+- [x] [W] Kodowanie celu wiatru: binarne {0, 1}.
 - [ ] [O] Alternatywny cel wiatru: regresja maksymalnej prędkości wiatru, a predykcja użyta jako wynik (score) do AUC.
-- [ ] [O] Wybór zestawu zmiennych wejściowych w konfiguracji (do ablacji cech).
+- [x] [O] Wybór zestawu zmiennych wejściowych w konfiguracji (do ablacji cech).
 - [ ] [O] Cechy z innych miast (np. kilku najbliższych sąsiadów geograficznych).
-- [ ] [W] Funkcja budująca tensory PyTorch (`X`, `y`) dla danego zbioru i konfiguracji.
-- [ ] [W] Testy: statystyki normalizacji z train, odwracalność kodowania celu, wymiary wektorów dla każdego wariantu agregacji.
+- [x] [W] Funkcja budująca tablice wejść i celów dla danego zbioru i konfiguracji (`build_datasets`). Zwraca tablice NumPy `float32`, zamiana na tensory PyTorch następuje w pętli uczenia (etap 7), bo `torch` dodajemy dopiero w etapie 6.
+- [x] [W] Testy: statystyki normalizacji z train, odwracalność kodowania celu, wymiary wektorów dla każdego wariantu agregacji.
 
 ### Etap 5. Metryki i baseline'y
 
@@ -316,6 +315,7 @@ Branch: `feature/training-loop`.
 
 - [ ] [W] Optymalizator Adam z parametrami z konfiguracji (lr, opcjonalnie weight decay).
 - [ ] [O] SGD i SGD z momentum dla opcjonalnej serii E13.
+- [ ] [W] Zamiana tablic z `features.py` na tensory PyTorch.
 - [ ] [W] Pętla uczenia na mini-batchach z losowym tasowaniem kontrolowanym seedem.
 - [ ] [W] Po każdej epoce: strata train i val, główna metryka na val (odsetek trafień / AUC), zapis do historii.
 - [ ] [W] Early stopping według straty lub głównej metryki na val (`patience`), przywrócenie najlepszych wag.
@@ -362,7 +362,7 @@ Każda seria: plik `configs/experiments/eNN_<nazwa>.toml`, uruchomienie, tabela 
 | --- | --- | --- | --- | --- |
 | E00 | Baseline'y (persistence, klimatologia, model liniowy / logistyczny) | punkt odniesienia | [W] | tak |
 | E01 | Funkcje kosztu (temperatura): MSE, MAE, Huber dla kilku wartości $\delta$ | H4 | [W] | tak |
-| E02 | Normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto | H1 | [W] | tak |
+| E02 | Normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto, standaryzacja per miasto razem z celem temperatury per miasto | H1 | [W] | tak |
 | E03 | Kodowanie miasta: brak, one-hot, współrzędne geograficzne | H2 | [W] | |
 | E04 | Kodowanie celu temperatury: wartość bezwzględna, delta, standaryzacja per miasto; dla wiatru [O]: klasyfikacja vs regresja prędkości | H3 | [W] | tak |
 | E05 | Agregacja okna: `flatten`, `mean_trend`, `mean`, `blocks` (`DayBlockMLP`, wspólne wagi) | H5, H6 | [W] | |
@@ -412,7 +412,7 @@ Branch: `feature/final-model`.
 
 Branch: `feature/report`. Pliki: `docs/report/report.tex`, `docs/report/references.bib`, `docs/report/figures/`.
 
-Struktura (wymagana): streszczenie, wstęp, część główna, podsumowanie z wnioskami, bibliografia.
+Struktura (wymagana): streszczenie, wstęp, część główna, podsumowanie z wnioskami, bibliografia. Na zajęciach prezentujemy sam raport, bez osobnych slajdów.
 
 - [ ] [W] Streszczenie.
 - [ ] [W] Wstęp: opis problemu zrozumiały bez znajomości treści zadania, cel pracy.
@@ -427,16 +427,6 @@ Struktura (wymagana): streszczenie, wstęp, część główna, podsumowanie z wn
 - [ ] [W] Podsumowanie z wnioskami (które hipotezy się potwierdziły, ograniczenia, możliwe dalsze kroki).
 - [ ] [W] Bibliografia: każda pozycja cytowana w tekście (np. propagacja wsteczna, Adam, inicjalizacja He, funkcja Hubera, ROC / AUC, źródło zbioru danych). Pozycje do weryfikacji przed dodaniem.
 - [ ] [W] Kontrola: każdy przeprowadzony eksperyment jest opisany w raporcie (nieopisane nie są brane pod uwagę przy ocenie).
-
-### Etap 12. Prezentacja
-
-Branch: `feature/presentation`. Plik: `docs/presentation/presentation.tex` (Beamer).
-
-- [ ] [W] Problem i dane (krótko).
-- [ ] [W] Sieć i metoda uczenia.
-- [ ] [W] Hipotezy i najważniejsze eksperymenty.
-- [ ] [W] Wyniki końcowe vs baseline'y.
-- [ ] [W] Wnioski.
 
 ---
 
@@ -506,7 +496,7 @@ Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfiko
 
 ### 6.2. Zasady
 
-- **Jeden czynnik naraz:** każda seria zmienia jeden aspekt konfiguracji bazowej. Jeśli po serii zmieniamy konfigurację bazową na zwycięski wariant, odnotowujemy to w dzienniku eksperymentów i w raporcie.
+- **Jeden czynnik naraz:** każda seria zmienia jeden aspekt konfiguracji bazowej. Wyjątek: jeden wariant E02 (tylko temperatura) standaryzuje per miasto jednocześnie wejścia i cel, bo przy celu globalnym niedopasowanie skal mogłoby zafałszować ocenę H1. Porównujemy go z wariantem E04 z celem per miasto i wejściami standaryzowanymi globalnie, więc różnią się tylko normalizacją wejść. Jeśli po serii zmieniamy konfigurację bazową na zwycięski wariant, odnotowujemy to w dzienniku eksperymentów i w raporcie.
 - **Wiele seedów:** każdy wariant uruchamiamy dla co najmniej 5 seedów (losowa inicjalizacja wag i kolejność mini-batchy). Raportujemy średnią i odchylenie standardowe. Różnice mniejsze niż rozrzut między seedami traktujemy jako nieistotne.
 - **Wybór na val, ocena na test:** wszystkie decyzje (warianty, hiperparametry, early stopping) podejmujemy na zbiorze walidacyjnym. Zbiór testowy służy tylko do końcowej ewaluacji w etapie 10.
 - **Brak przecieków:** statystyki kodowania tylko z train, okna nie przekraczają granic zbiorów, dzień `X` nigdy nie jest wejściem (poza wyraźnie oznaczonym wariantem diagnostycznym w E06).

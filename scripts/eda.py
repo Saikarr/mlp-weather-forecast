@@ -33,15 +33,16 @@ from weather_mlp.daily import (  # noqa: E402
     daily_features,
 )
 from weather_mlp.io import NUMERIC_VARIABLES, load_split  # noqa: E402
+from weather_mlp.windows import (  # noqa: E402
+    INPUT_LAGS,
+    SPLIT_RANGES,
+    build_windows,
+    day_values,
+    split_labels,
+)
 
-SPLITS = {
-    "train": ("2012-10-01", "2015-11-30"),
-    "val": ("2015-12-01", "2016-11-30"),
-    "test": ("2016-12-01", "2017-11-30"),
-}
 SPLIT_COLORS = {"train": "#2a6fdb", "val": "#e08a1e", "test": "#2c9c5a"}
 HIT_THRESHOLD_C = 2.0
-INPUT_OFFSETS = (4, 3, 2)  # days before O used as inputs; O - 1 is the X day
 CLIMATOLOGY_SMOOTHING_DAYS = 31
 
 
@@ -78,17 +79,9 @@ def cleaning_steps(raw: dict[str, pd.DataFrame]) -> list[tuple[str, dict]]:
     return steps
 
 
-def split_of(dates: pd.Index) -> pd.Series:
-    """Split name of every date, an empty string outside all splits."""
-    labels = pd.Series("", index=dates, dtype="object")
-    for name, (start, end) in SPLITS.items():
-        labels[(dates >= start) & (dates <= end)] = name
-    return labels
-
-
 def in_split(index: pd.Index, name: str) -> np.ndarray:
-    start, end = SPLITS[name]
-    return (index >= pd.Timestamp(start)) & (index <= pd.Timestamp(end))
+    start, end = SPLIT_RANGES[name]
+    return (index >= start) & (index <= end)
 
 
 # ---------------------------------------------------------------- tables
@@ -100,7 +93,7 @@ def cleaning_summary(steps: list[tuple[str, dict]]) -> pd.DataFrame:
     for (_, before), (rule, after) in zip(steps[:-1], steps[1:], strict=True):
         for variable in NUMERIC_VARIABLES:
             removed = after[variable].isna() & before[variable].notna()
-            for split in SPLITS:
+            for split in SPLIT_RANGES:
                 mask = in_split(removed.index, split)
                 rows.append(
                     {
@@ -114,47 +107,11 @@ def cleaning_summary(steps: list[tuple[str, dict]]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def window_table(daily: pd.DataFrame) -> pd.DataFrame:
-    """Valid ``I I I X O`` windows indexed by (city, O date).
-
-    A window is valid when all features of the three input days and both
-    targets of day O are present, and all five days lie in the same split.
-    """
-    valid_inputs = daily.notna().all(axis=1).unstack("city")
-    valid_targets = daily[[TEMPERATURE_TARGET, WIND_TARGET]].notna().all(axis=1)
-    valid_targets = valid_targets.unstack("city")
-    days = pd.date_range(valid_inputs.index.min(), valid_inputs.index.max())
-    valid_inputs = valid_inputs.reindex(days, fill_value=False)
-    valid_targets = valid_targets.reindex(days, fill_value=False)
-
-    ok = valid_targets.copy()
-    for offset in INPUT_OFFSETS:
-        ok &= valid_inputs.shift(offset, fill_value=False)
-
-    first_day = pd.Series(days - pd.Timedelta(days=max(INPUT_OFFSETS)), index=days)
-    same_split = split_of(days).to_numpy() == split_of(pd.Index(first_day)).to_numpy()
-    ok &= pd.DataFrame(
-        np.repeat(same_split[:, None], ok.shape[1], axis=1),
-        index=days,
-        columns=ok.columns,
-    )
-    windows = ok.stack()
-    windows = windows[windows].index.set_names(["date", "city"])
-    windows = windows.swaplevel().sort_values()
-    result = pd.DataFrame(index=windows)
-    result["split"] = split_of(windows.get_level_values("date")).to_numpy()
-    return result
-
-
-def lagged(daily: pd.DataFrame, column: str, windows: pd.DataFrame, lag: int):
-    series = daily[column]
-    keys = pd.MultiIndex.from_arrays(
-        [
-            windows.index.get_level_values("city"),
-            windows.index.get_level_values("date") - pd.Timedelta(days=lag),
-        ]
-    )
-    return series.reindex(keys).to_numpy()
+def lagged(
+    daily: pd.DataFrame, column: str, windows: pd.DataFrame, lag: int
+) -> np.ndarray:
+    """Values of one column ``lag`` days before day O of every window."""
+    return day_values(daily, windows.index, lag, [column])[:, 0]
 
 
 def climatology_temperature(daily: pd.DataFrame) -> pd.DataFrame:
@@ -197,7 +154,7 @@ def reference_predictors(daily: pd.DataFrame, windows: pd.DataFrame) -> pd.DataF
     y_wind = lagged(daily, WIND_TARGET, windows, 0)
     predictions = {
         "temp persistence (last I day)": lagged(
-            daily, TEMPERATURE_TARGET, windows, min(INPUT_OFFSETS)
+            daily, TEMPERATURE_TARGET, windows, min(INPUT_LAGS)
         ),
         "temp climatology": np.array(
             [
@@ -206,9 +163,7 @@ def reference_predictors(daily: pd.DataFrame, windows: pd.DataFrame) -> pd.DataF
             ]
         ),
         "wind persistence (max speed in I days)": np.nanmax(
-            np.stack(
-                [lagged(daily, "wind_speed_max", windows, k) for k in INPUT_OFFSETS]
-            ),
+            np.stack([lagged(daily, "wind_speed_max", windows, k) for k in INPUT_LAGS]),
             axis=0,
         ),
         "wind climatology": np.array(
@@ -305,7 +260,7 @@ def plot_invalid_days_over_time(daily: pd.DataFrame, path: Path) -> None:
     monthly = 100 * invalid.groupby(invalid.index.to_period("M")).mean().mean(axis=1)
     fig, ax = plt.subplots(figsize=(9, 3))
     ax.bar(monthly.index.to_timestamp(), monthly.to_numpy(), width=25, color="#444")
-    for name, (start, _) in SPLITS.items():
+    for name, (start, _) in SPLIT_RANGES.items():
         ax.axvline(pd.Timestamp(start), color=SPLIT_COLORS[name], ls="--", lw=1)
         ax.text(pd.Timestamp(start), ax.get_ylim()[1] * 0.9, f" {name}", fontsize=8)
     ax.set_ylabel("invalid days [%]")
@@ -315,12 +270,12 @@ def plot_invalid_days_over_time(daily: pd.DataFrame, path: Path) -> None:
 
 def plot_invalid_days_by_city(daily: pd.DataFrame, path: Path) -> None:
     invalid = daily[TEMPERATURE_TARGET].isna()
-    split = split_of(invalid.index.get_level_values("date")).to_numpy()
+    split = split_labels(invalid.index.get_level_values("date"))
     cities = invalid.index.get_level_values("city")
     table = 100 * invalid.groupby([cities, split]).mean()
-    table = table.unstack()[list(SPLITS)]
+    table = table.unstack()[list(SPLIT_RANGES)]
     fig, ax = plt.subplots(figsize=(10, 4))
-    table.plot.bar(ax=ax, color=[SPLIT_COLORS[s] for s in SPLITS], width=0.8)
+    table.plot.bar(ax=ax, color=[SPLIT_COLORS[s] for s in SPLIT_RANGES], width=0.8)
     ax.set_ylabel("invalid days [%]")
     ax.set_xlabel("")
     save(fig, path)
@@ -330,7 +285,7 @@ def plot_temperature(daily: pd.DataFrame, path: Path) -> None:
     temp = daily[TEMPERATURE_TARGET]
     dates = temp.index.get_level_values("date")
     fig, (left, right) = plt.subplots(1, 2, figsize=(10, 3.5))
-    for name in SPLITS:
+    for name in SPLIT_RANGES:
         values = temp[in_split(dates, name)].dropna()
         left.hist(
             values,
@@ -358,17 +313,17 @@ def plot_temperature(daily: pd.DataFrame, path: Path) -> None:
 def plot_strong_wind(daily: pd.DataFrame, path: Path) -> None:
     wind = daily[WIND_TARGET]
     dates = wind.index.get_level_values("date")
-    split = split_of(dates).to_numpy()
+    split = split_labels(dates)
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(10, 6.5))
 
     by_city = 100 * wind.groupby([wind.index.get_level_values("city"), split]).mean()
-    by_city = by_city.unstack()[list(SPLITS)]
-    by_city.plot.bar(ax=top, color=[SPLIT_COLORS[s] for s in SPLITS], width=0.8)
+    by_city = by_city.unstack()[list(SPLIT_RANGES)]
+    by_city.plot.bar(ax=top, color=[SPLIT_COLORS[s] for s in SPLIT_RANGES], width=0.8)
     top.set_ylabel("strong wind days [%]")
     top.set_xlabel("")
 
     by_month = 100 * wind.groupby([split, dates.month]).mean()
-    for name in SPLITS:
+    for name in SPLIT_RANGES:
         bottom.plot(
             by_month[name].index,
             by_month[name].to_numpy(),
@@ -387,7 +342,7 @@ def plot_autocorrelation(table: pd.DataFrame, path: Path) -> None:
     fig, ax = plt.subplots(figsize=(6, 3.5))
     for column in ("temperature", "temperature_anomaly", "strong_wind"):
         ax.plot(table["lag_days"], table[column], marker="o", label=column)
-    ax.axvline(min(INPUT_OFFSETS), color="#999999", ls=":", lw=1)
+    ax.axvline(min(INPUT_LAGS), color="#999999", ls=":", lw=1)
     ax.set_xlabel("lag [days]")
     ax.set_ylabel("autocorrelation")
     ax.set_ylim(0, 1)
@@ -410,7 +365,7 @@ def main() -> None:
     steps = cleaning_steps(raw)
     cleaned = steps[-1][1]
     daily = daily_features(cleaned, min_hours=DEFAULT_MIN_HOURS)
-    daily = daily[split_of(daily.index.get_level_values("date")).ne("").to_numpy()]
+    daily = daily[split_labels(daily.index.get_level_values("date")) != ""]
 
     summary = cleaning_summary(steps)
     summary.to_csv(tables / "cleaning_summary.csv", index=False)
@@ -419,8 +374,8 @@ def main() -> None:
     hours = hours.count().stack().value_counts().sort_index()
     hours.rename_axis("valid_hours").rename("days").to_csv(tables / "hours_per_day.csv")
 
-    windows = window_table(daily)
-    counts = windows["split"].value_counts().reindex(list(SPLITS))
+    windows = build_windows(daily)
+    counts = windows["split"].value_counts().reindex(list(SPLIT_RANGES))
     counts.rename_axis("split").rename("windows").to_csv(tables / "windows.csv")
 
     targets = (
@@ -450,7 +405,7 @@ def main() -> None:
         removed = summary.pivot_table(
             index=["rule", "variable"], columns="split", values="removed_hours"
         )
-        print("Removed hourly values per rule:\n", removed[list(SPLITS)], "\n")
+        print("Removed hourly values per rule:\n", removed[list(SPLIT_RANGES)], "\n")
         print("Valid temperature hours per day:\n", hours.to_dict(), "\n")
         print("Windows per split:\n", counts.to_dict(), "\n")
         print("Strong wind share in windows:\n", targets.round(3).to_dict(), "\n")

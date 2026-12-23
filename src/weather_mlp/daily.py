@@ -109,3 +109,9 @@ def build_daily(
     """Load one split, apply the cleaning rules and aggregate it into days."""
     hourly = load_split(data_dir, split, NUMERIC_VARIABLES)
     return daily_features(clean_hourly(hourly), min_hours=min_hours)
+
+
+def build_all_daily(data_dir: Path, min_hours: int = DEFAULT_MIN_HOURS) -> pd.DataFrame:
+    """Build one daily table covering the source train and test files."""
+    parts = [build_daily(data_dir, split, min_hours) for split in ("train", "test")]
+    return pd.concat(parts).sort_index()

@@ -67,6 +67,46 @@ Timestamps in the dataset are in UTC and a day is the UTC calendar date. Before 
 
 A daily value is computed only when the variable has at least 18 valid hourly observations on that day.
 
+## Windows and features
+
+The data is split by date, and a window belongs to a split only when all of its five days do, so the splits share no days:
+
+| Split | First day | Last day | Windows |
+| --- | --- | --- | --- |
+| train | 2012-10-01 | 2015-11-30 | 37,237 |
+| validation | 2015-12-01 | 2016-11-30 | 12,498 |
+| test | 2016-12-01 | 2017-11-30 | 12,479 |
+
+`weather_mlp.windows` finds the valid windows and `weather_mlp.features` encodes them. The encoding is selected with `FeatureConfig`:
+
+| Option | Values |
+| --- | --- |
+| `variables` | any subset of the 9 daily features |
+| `aggregation` | `flatten`, `mean_trend`, `mean`, `blocks` |
+| `normalization` | `none`, `minmax`, `standard`, `standard_per_city` |
+| `city_encoding` | `none`, `one_hot`, `coordinates` |
+| `temperature_target` | `standard`, `delta`, `standard_per_city` |
+
+The day of year of the target day is always added as sine and cosine. All statistics are fitted on the training windows only.
+
+```python
+from pathlib import Path
+
+from weather_mlp.daily import build_all_daily
+from weather_mlp.features import FeatureConfig, build_datasets
+from weather_mlp.io import load_cities
+from weather_mlp.windows import build_windows
+
+data_dir = Path("data")
+daily = build_all_daily(data_dir)
+windows = build_windows(daily)
+encoder, datasets = build_datasets(
+    daily, windows, load_cities(data_dir), FeatureConfig()
+)
+train = datasets["train"]
+train.input_matrix()  # (37237, 65)
+```
+
 ## Exploratory data analysis
 
 ```
@@ -90,7 +130,7 @@ latexmk -pdf outline.tex
 src/weather_mlp/   Python package
 scripts/           command line scripts
 tests/             pytest test suite
-docs/              outline, report and presentation
+docs/              outline and report
 notes/             project notes and plans
 data/              dataset (not tracked)
 ```
