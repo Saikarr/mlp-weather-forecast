@@ -222,42 +222,42 @@ Branch: `feature/windows-and-features`. Zależności: `numpy` (jeśli nie wystar
 
 **`windows.py`**
 
-- [ ] [W] Podział chronologiczny po datach:
+- [x] [W] Podział chronologiczny po datach:
   - train: 01.10.2012 - 30.11.2015,
   - val: 01.12.2015 - 30.11.2016 (pełny rok, wszystkie pory roku),
   - test: 01.12.2016 - 30.11.2017.
-- [ ] [W] Budowa okien dla każdego miasta: dni $t-3, t-2, t-1$ (wejścia `I`), $t$ (`X`, pomijany), $t+1$ (`O`, cel). Okno należy do zbioru tylko wtedy, gdy wszystkie 5 dni leży w jego zakresie dat (to automatycznie tworzy przerwę między zbiorami i usuwa przeciek przez nachodzące okna).
-- [ ] [W] Odrzucanie okien z brakującymi dniami wejściowymi lub brakującym celem. Dzień `X` nie musi być kompletny (chyba że jest celem pomocniczym w wariancie z dniem pośrednim).
-- [ ] [W] Okna przechowywane jako indeksy (miasto, data dnia `O`), żeby różne kodowania cech nie wymagały ponownego budowania okien.
-- [ ] [W] Testy: poprawne przesunięcia dni, brak dnia `X` w wejściach, brak okien przekraczających granice zbiorów, żadna data celu ze zbioru val/test nie pojawia się w train.
+- [x] [W] Budowa okien dla każdego miasta: dni $t-3, t-2, t-1$ (wejścia `I`), $t$ (`X`, pomijany), $t+1$ (`O`, cel). Okno należy do zbioru tylko wtedy, gdy wszystkie 5 dni leży w jego zakresie dat (to automatycznie tworzy przerwę między zbiorami i usuwa przeciek przez nachodzące okna).
+- [x] [W] Odrzucanie okien z brakującymi dniami wejściowymi lub brakującym celem. Dzień `X` nie musi być kompletny (chyba że jest celem pomocniczym w wariancie z dniem pośrednim).
+- [x] [W] Okna przechowywane jako indeksy (miasto, data dnia `O`), żeby różne kodowania cech nie wymagały ponownego budowania okien.
+- [x] [W] Testy: poprawne przesunięcia dni, brak dnia `X` w wejściach, brak okien przekraczających granice zbiorów, żadna data celu ze zbioru val/test nie pojawia się w train.
 
 **`features.py`**
 
 Wszystkie statystyki (średnie, odchylenia, min, max) liczone wyłącznie na zbiorze treningowym i zapisywane razem z wynikami.
 
-- [ ] [W] Normalizacja cech liczbowych (wariant wybierany w konfiguracji):
+- [x] [W] Normalizacja cech liczbowych (wariant wybierany w konfiguracji):
   - brak,
   - min-max globalna,
   - standaryzacja globalna,
   - standaryzacja per miasto.
-- [ ] [W] Kodowanie miasta: brak, one-hot (36 wejść), numeryczne (znormalizowana szerokość i długość geograficzna).
-- [ ] [W] Kodowanie daty dnia `O`: dzień roku jako $\sin$ i $\cos$ (data jest znana z góry, więc nie jest przeciekiem).
-- [ ] [W] Agregacja okna (wariant wybierany w konfiguracji):
+- [x] [W] Kodowanie miasta: brak, one-hot (36 wejść), numeryczne (znormalizowana szerokość i długość geograficzna).
+- [x] [W] Kodowanie daty dnia `O`: dzień roku jako $\sin$ i $\cos$ (data jest znana z góry, więc nie jest przeciekiem).
+- [x] [W] Agregacja okna (wariant wybierany w konfiguracji):
   - `flatten` - sklejenie cech 3 dni w jeden wektor (27 wejść pogodowych),
   - `mean_trend` - dla każdej cechy średnia z 3 dni i trend (różnica dzień $t-1$ minus dzień $t-3$), 18 wejść pogodowych,
   - `mean` - dla każdej cechy tylko średnia z 3 dni, 9 wejść pogodowych,
   - `blocks` - tensor [3 dni x cechy] dla modelu z blokami o wspólnych wagach.
-- [ ] [W] Kodowanie celu temperatury:
+- [x] [W] Kodowanie celu temperatury:
   - wartość bezwzględna, standaryzowana globalnie,
   - różnica względem średniej temperatury ostatniego dnia wejściowego (delta),
   - standaryzacja per miasto.
   Każde kodowanie ma funkcję odwrotną, a metryki liczymy zawsze w stopniach C.
-- [ ] [W] Kodowanie celu wiatru: binarne {0, 1}.
+- [x] [W] Kodowanie celu wiatru: binarne {0, 1}.
 - [ ] [O] Alternatywny cel wiatru: regresja maksymalnej prędkości wiatru, a predykcja użyta jako wynik (score) do AUC.
-- [ ] [O] Wybór zestawu zmiennych wejściowych w konfiguracji (do ablacji cech).
+- [x] [O] Wybór zestawu zmiennych wejściowych w konfiguracji (do ablacji cech).
 - [ ] [O] Cechy z innych miast (np. kilku najbliższych sąsiadów geograficznych).
-- [ ] [W] Funkcja budująca tensory PyTorch (`X`, `y`) dla danego zbioru i konfiguracji.
-- [ ] [W] Testy: statystyki normalizacji z train, odwracalność kodowania celu, wymiary wektorów dla każdego wariantu agregacji.
+- [x] [W] Funkcja budująca tablice wejść i celów dla danego zbioru i konfiguracji (`build_datasets`). Zwraca tablice NumPy `float32`, zamiana na tensory PyTorch następuje w pętli uczenia (etap 7), bo `torch` dodajemy dopiero w etapie 6.
+- [x] [W] Testy: statystyki normalizacji z train, odwracalność kodowania celu, wymiary wektorów dla każdego wariantu agregacji.
 
 ### Etap 5. Metryki i baseline'y
 
@@ -315,6 +315,7 @@ Branch: `feature/training-loop`.
 
 - [ ] [W] Optymalizator Adam z parametrami z konfiguracji (lr, opcjonalnie weight decay).
 - [ ] [O] SGD i SGD z momentum dla opcjonalnej serii E13.
+- [ ] [W] Zamiana tablic z `features.py` na tensory PyTorch.
 - [ ] [W] Pętla uczenia na mini-batchach z losowym tasowaniem kontrolowanym seedem.
 - [ ] [W] Po każdej epoce: strata train i val, główna metryka na val (odsetek trafień / AUC), zapis do historii.
 - [ ] [W] Early stopping według straty lub głównej metryki na val (`patience`), przywrócenie najlepszych wag.
