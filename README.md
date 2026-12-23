@@ -107,6 +107,30 @@ train = datasets["train"]
 train.input_matrix()  # (37237, 65)
 ```
 
+## Baselines
+
+```
+uv run python scripts/run_baselines.py
+```
+
+Evaluates two reference predictors per task on the validation and test windows:
+
+| Predictor | Validation | Test |
+| --- | --- | --- |
+| temperature, persistence (last input day) | 50.7% hits | 50.3% hits |
+| temperature, climatology (city, day of year) | 42.3% hits | 44.9% hits |
+| strong wind, persistence (maximum speed of the input days) | AUC 0.674 | AUC 0.654 |
+| strong wind, climatology (city, month) | AUC 0.676 | AUC 0.689 |
+
+Every predictor is stored as a run in `results/e00_baselines/<predictor>/seed_0/`:
+
+```
+config.toml          configuration
+meta.json            seed, git commit, package versions, split dates
+metrics.json         metrics per split
+predictions.csv.gz   target and prediction of every window
+```
+
 ## Exploratory data analysis
 
 ```
@@ -133,4 +157,5 @@ tests/             pytest test suite
 docs/              outline and report
 notes/             project notes and plans
 data/              dataset (not tracked)
+results/           outputs of runs (not tracked)
 ```
