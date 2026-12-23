@@ -19,6 +19,13 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from weather_mlp.baselines import (  # noqa: E402
+    predict_temperature_climatology,
+    predict_temperature_persistence,
+    predict_wind_climatology,
+    predict_wind_persistence,
+    temperature_climatology,
+)
 from weather_mlp.cleaning import (  # noqa: E402
     frozen_mask,
     mask_frozen_records,
@@ -33,6 +40,7 @@ from weather_mlp.daily import (  # noqa: E402
     daily_features,
 )
 from weather_mlp.io import NUMERIC_VARIABLES, load_split  # noqa: E402
+from weather_mlp.metrics import roc_auc, temperature_metrics  # noqa: E402
 from weather_mlp.windows import (  # noqa: E402
     INPUT_LAGS,
     SPLIT_RANGES,
@@ -42,8 +50,6 @@ from weather_mlp.windows import (  # noqa: E402
 )
 
 SPLIT_COLORS = {"train": "#2a6fdb", "val": "#e08a1e", "test": "#2c9c5a"}
-HIT_THRESHOLD_C = 2.0
-CLIMATOLOGY_SMOOTHING_DAYS = 31
 
 
 def parse_args() -> argparse.Namespace:
@@ -114,62 +120,17 @@ def lagged(
     return day_values(daily, windows.index, lag, [column])[:, 0]
 
 
-def climatology_temperature(daily: pd.DataFrame) -> pd.DataFrame:
-    """Smoothed mean temperature per (city, day of year) on the train split."""
-    train = daily[in_split(daily.index.get_level_values("date"), "train")]
-    frame = train[TEMPERATURE_TARGET].reset_index()
-    frame["doy"] = frame["date"].dt.day_of_year.clip(upper=365)
-    table = frame.pivot_table(index="doy", columns="city", values=TEMPERATURE_TARGET)
-    table = table.reindex(range(1, 366))
-    half = CLIMATOLOGY_SMOOTHING_DAYS // 2
-    padded = pd.concat([table.iloc[-half:], table, table.iloc[:half]])
-    smooth = padded.rolling(CLIMATOLOGY_SMOOTHING_DAYS, center=True, min_periods=1)
-    return smooth.mean().iloc[half:-half]
-
-
-def climatology_wind(daily: pd.DataFrame) -> pd.DataFrame:
-    """Frequency of strong wind per (city, month) on the train split."""
-    train = daily[in_split(daily.index.get_level_values("date"), "train")]
-    frame = train[WIND_TARGET].reset_index()
-    frame["month"] = frame["date"].dt.month
-    return frame.pivot_table(index="month", columns="city", values=WIND_TARGET)
-
-
-def roc_auc(labels: np.ndarray, scores: np.ndarray) -> float:
-    """ROC AUC as the normalised Mann-Whitney U statistic (ties averaged)."""
-    ranks = pd.Series(scores).rank(method="average").to_numpy()
-    positive = labels == 1
-    n_pos, n_neg = positive.sum(), (~positive).sum()
-    return (ranks[positive].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg)
-
-
 def reference_predictors(daily: pd.DataFrame, windows: pd.DataFrame) -> pd.DataFrame:
     """Quality of persistence and climatology predictors on val and test."""
-    temp_clim = climatology_temperature(daily)
-    wind_clim = climatology_wind(daily)
-    cities = windows.index.get_level_values("city")
-    dates = windows.index.get_level_values("date")
-
     y_temp = lagged(daily, TEMPERATURE_TARGET, windows, 0)
     y_wind = lagged(daily, WIND_TARGET, windows, 0)
-    predictions = {
-        "temp persistence (last I day)": lagged(
-            daily, TEMPERATURE_TARGET, windows, min(INPUT_LAGS)
-        ),
-        "temp climatology": np.array(
-            [
-                temp_clim.at[min(d.day_of_year, 365), c]
-                for c, d in zip(cities, dates, strict=True)
-            ]
-        ),
-        "wind persistence (max speed in I days)": np.nanmax(
-            np.stack([lagged(daily, "wind_speed_max", windows, k) for k in INPUT_LAGS]),
-            axis=0,
-        ),
-        "wind climatology": np.array(
-            [wind_clim.at[d.month, c] for c, d in zip(cities, dates, strict=True)]
-        ),
+    predictors = {
+        "temp persistence (last I day)": predict_temperature_persistence,
+        "temp climatology": predict_temperature_climatology,
+        "wind persistence (max speed in I days)": predict_wind_persistence,
+        "wind climatology": predict_wind_climatology,
     }
+    predictions = {n: f(daily, windows.index) for n, f in predictors.items()}
 
     rows = []
     for split in ("val", "test"):
@@ -177,9 +138,9 @@ def reference_predictors(daily: pd.DataFrame, windows: pd.DataFrame) -> pd.DataF
         for name, prediction in predictions.items():
             row = {"split": split, "predictor": name, "n": int(mask.sum())}
             if name.startswith("temp"):
-                error = np.abs(prediction[mask] - y_temp[mask])
-                row["hit_rate_pct"] = 100 * np.mean(error <= HIT_THRESHOLD_C)
-                row["mae"] = error.mean()
+                metrics = temperature_metrics(y_temp[mask], prediction[mask])
+                row["hit_rate_pct"] = 100 * metrics["hit_rate"]
+                row["mae"] = metrics["mae"]
             else:
                 row["auc"] = roc_auc(y_wind[mask], prediction[mask])
             rows.append(row)
@@ -191,7 +152,7 @@ def autocorrelation(daily: pd.DataFrame, max_lag: int = 7) -> pd.DataFrame:
     train = daily[in_split(daily.index.get_level_values("date"), "train")]
     temp = train[TEMPERATURE_TARGET].unstack("city")
     temp = temp.reindex(pd.date_range(temp.index.min(), temp.index.max()))
-    clim = climatology_temperature(daily)
+    clim = temperature_climatology(daily)
     doy = np.minimum(temp.index.day_of_year, 365)
     anomaly = temp - clim.loc[doy].set_axis(temp.index)
     wind = train[WIND_TARGET].unstack("city").reindex(temp.index)

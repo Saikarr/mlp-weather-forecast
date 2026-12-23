@@ -88,6 +88,7 @@ mlp-weather-forecast/
     reproducibility.py          seedy, wersja programu, hash commita
   scripts/
     eda.py                      analiza eksploracyjna, wykresy do konspektu
+    run_baselines.py            predyktory odniesienia (seria E00)
     run_experiment.py           uruchomienie eksperymentu z pliku konfiguracyjnego
     summarize_results.py        tabele zbiorcze (średnia i odchylenie po seedach)
     make_plots.py               wykresy do raportu
@@ -123,7 +124,9 @@ results/<eksperyment>/<wariant>/seed_<k>/
   meta.json         seed, hash commita, flaga niezacommitowanych zmian, wersje
                     (pakiet, Python, PyTorch), daty podziału, czas uruchomienia
   history.csv       strata i metryki (train, val) dla każdej epoki
-  metrics.json      metryki końcowe najlepszego modelu
+  metrics.json      metryki końcowe najlepszego modelu, osobno dla każdego zbioru
+  predictions.csv.gz  cel i predykcja dla każdego okna (miasto, data, zbiór), do krzywych ROC,
+                    histogramów błędów i metryk per miasto lub pora roku
   model.pt          wagi najlepszego modelu (opcjonalnie)
 ```
 
@@ -261,24 +264,24 @@ Wszystkie statystyki (średnie, odchylenia, min, max) liczone wyłącznie na zbi
 
 ### Etap 5. Metryki i baseline'y
 
-Branch: `feature/metrics-and-baselines`.
+Branch: `feature/metrics-and-baselines`. Zależności: `tomli-w` (zapis konfiguracji do TOML).
 
 **`metrics.py`**
 
-- [ ] [W] Temperatura: odsetek trafień ($|y - \hat{y}| \leq 2$), MAE, RMSE, błąd średni (bias).
-- [ ] [W] Wiatr: AUC (własna implementacja przez rangi, statystyka Manna-Whitneya, z obsługą remisów), krzywa ROC.
-- [ ] [Z] Wiatr: dodatkowo accuracy i F1 przy wybranym progu (np. 0.5 lub próg Youdena wyznaczony na val).
-- [ ] [Z] Metryki w podziale na miasta i pory roku (do analizy błędów).
-- [ ] [W] Testy metryk na ręcznie policzonych przykładach (w tym AUC = 0.5, 1.0, remisy).
+- [x] [W] Temperatura: odsetek trafień ($|y - \hat{y}| \leq 2$), MAE, RMSE, błąd średni (bias).
+- [x] [W] Wiatr: AUC (własna implementacja przez rangi, statystyka Manna-Whitneya, z obsługą remisów), krzywa ROC.
+- [x] [Z] Wiatr: dodatkowo accuracy i F1 przy wybranym progu (np. 0.5 lub próg Youdena wyznaczony na val).
+- [x] [Z] Metryki w podziale na miasta i pory roku (do analizy błędów).
+- [x] [W] Testy metryk na ręcznie policzonych przykładach (w tym AUC = 0.5, 1.0, remisy).
 
 **`baselines.py`**
 
-- [ ] [W] Temperatura - persistence: $\hat{y}_O$ = średnia temperatura dnia $t-1$.
-- [ ] [W] Temperatura - klimatologia: średnia temperatura dla (miasto, dzień roku) z train, wygładzona.
-- [ ] [W] Wiatr - persistence: score = maksymalna prędkość wiatru w dniach `I`.
-- [ ] [W] Wiatr - klimatologia: częstość silnego wiatru dla (miasto, miesiąc) z train.
+- [x] [W] Temperatura - persistence: $\hat{y}_O$ = średnia temperatura dnia $t-1$.
+- [x] [W] Temperatura - klimatologia: średnia temperatura dla (miasto, dzień roku) z train, wygładzona.
+- [x] [W] Wiatr - persistence: score = maksymalna prędkość wiatru w dniach `I`.
+- [x] [W] Wiatr - klimatologia: częstość silnego wiatru dla (miasto, miesiąc) z train.
 - [ ] [Z] Model liniowy i regresja logistyczna (MLP bez warstw ukrytych, uczony tym samym pipeline'em w etapie 7).
-- [ ] [W] Skrypt lub funkcja licząca baseline'y na val i test i zapisująca wyniki w tym samym formacie co eksperymenty.
+- [x] [W] Skrypt lub funkcja licząca baseline'y na val i test i zapisująca wyniki w tym samym formacie co eksperymenty.
 
 ### Etap 6. Modele
 
@@ -341,7 +344,8 @@ Branch: `feature/experiment-runner`.
 **`reproducibility.py`**
 
 - [ ] [W] Ustawianie seedów (`random`, `numpy`, `torch`), opcjonalnie tryb deterministyczny PyTorch.
-- [ ] [W] Zbieranie metadanych: hash commita, informacja o niezacommitowanych zmianach, wersja pakietu, Pythona i PyTorch.
+- [x] [W] Zbieranie metadanych: hash commita, informacja o niezacommitowanych zmianach, wersja pakietu i Pythona (`run_metadata`, dodane w etapie 5).
+- [ ] [W] Wersja PyTorch w metadanych.
 
 **`experiment.py` i skrypty**
 
@@ -510,6 +514,8 @@ Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfiko
 | --- | --- | --- |
 | Temperatura | odsetek trafień ($\lvert e \rvert \leq 2$ stopnie C) | MAE, RMSE, bias |
 | Wiatr | AUC | krzywa ROC, [Z] accuracy i F1 przy wybranym progu |
+
+Próg dla accuracy i F1 wyznaczamy na val (maksimum TPR - FPR). F1 interpretujemy ostrożnie: prognoza "zawsze silny wiatr" ma na val F1 = 0.667, bo silny wiatr występuje w połowie dni.
 
 ---
 
