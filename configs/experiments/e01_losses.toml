@@ -1,0 +1,32 @@
+# Loss function of the temperature model. The Huber threshold is in degrees Celsius.
+
+[experiment]
+name = "e01_losses"
+bases = ["../base_temp.toml"]
+
+[[variants]]
+name = "mse"
+
+[[variants]]
+name = "huber_8"
+training = { loss = "huber", huber_delta = 8.0 }
+
+[[variants]]
+name = "huber_4"
+training = { loss = "huber", huber_delta = 4.0 }
+
+[[variants]]
+name = "huber_2"
+training = { loss = "huber", huber_delta = 2.0 }
+
+[[variants]]
+name = "huber_1"
+training = { loss = "huber", huber_delta = 1.0 }
+
+[[variants]]
+name = "huber_0.5"
+training = { loss = "huber", huber_delta = 0.5 }
+
+[[variants]]
+name = "mae"
+training = { loss = "mae" }
