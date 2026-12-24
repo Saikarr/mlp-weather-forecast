@@ -10,9 +10,13 @@ For the temperature also ``errors`` (histograms of prediction errors) and
 ``scatter`` (predicted and true temperatures), for strong wind ``roc``. These
 figures join the predictions of all seeds.
 
+``--reference`` adds the best variant of another experiment to ``comparison``
+and ``roc``. ``--variants`` limits the figures to the given variants.
+
 Usage:
     uv run python scripts/make_plots.py e01_losses [--reference e00_baselines]
-        [--split val] [--results-dir results] [--figures-dir docs/report/figures]
+        [--variants temp_mse ...] [--split val] [--results-dir results]
+        [--figures-dir docs/report/figures]
 """
 
 import argparse
@@ -25,7 +29,7 @@ import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.ticker import MaxNLocator
 
-from weather_mlp.metrics import HIT_THRESHOLD_C, roc_curve
+from weather_mlp.metrics import HIT_THRESHOLD_C, roc_auc, roc_curve
 from weather_mlp.results import (
     HISTORY_FILE,
     find_runs,
@@ -64,6 +68,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--reference", help="experiment whose best variant is shown for comparison"
     )
+    parser.add_argument("--variants", nargs="+", help="variants to show (default: all)")
     parser.add_argument("--split", default="val", choices=["val", "test"])
     parser.add_argument("--results-dir", type=Path, default=Path("results"))
     parser.add_argument("--figures-dir", type=Path, default=Path("docs/report/figures"))
@@ -111,6 +116,7 @@ def plot_curves(histories: dict[str, list], output: str) -> plt.Figure:
     """Draw the loss (top) and the main metric (bottom), one column per variant.
 
     Every loss has its own axis, because variants may use losses in different units.
+    Networks trained without validation windows have only the training curves.
     """
     metric, label, factor, _ = OUTPUTS[output]
     fig, axes = plt.subplots(
@@ -129,6 +135,8 @@ def plot_curves(histories: dict[str, list], output: str) -> plt.Figure:
         for ax, name, scale in zip(column, ("loss", metric), (1, factor), strict=True):
             style(ax)
             for split, color in SPLIT_COLORS.items():
+                if f"{split}_{name}" not in runs[0]:
+                    continue
                 values = scale * np.stack(
                     [run[f"{split}_{name}"].to_numpy()[:n_epochs] for run in runs]
                 )
@@ -235,23 +243,34 @@ def plot_scatter(predictions: dict[str, pd.DataFrame]) -> plt.Figure:
     return fig
 
 
-def plot_roc(runs: dict[str, list[pd.DataFrame]], auc: pd.Series) -> plt.Figure:
-    """Draw ROC curves averaged over seeds at equal false positive rates."""
+def plot_roc(
+    runs: dict[str, list[pd.DataFrame]],
+    reference: tuple[str, list[pd.DataFrame]] | None = None,
+) -> plt.Figure:
+    """Draw ROC curves averaged over seeds at equal false positive rates.
+
+    ``runs`` and ``reference`` hold the predictions of every seed. The curve of
+    the reference is gray.
+    """
     if len(runs) > len(LINE_COLORS):
         print(f"The ROC figure shows only the first {len(LINE_COLORS)} variants")
+    curves_to_draw = [
+        (color, *run) for color, run in zip(LINE_COLORS, runs.items(), strict=False)
+    ]
+    if reference is not None:
+        curves_to_draw.append((REFERENCE_COLOR, *reference))
     grid = np.linspace(0, 1, 201)
     fig, ax = plt.subplots(figsize=(4.8, 4.6), layout="constrained")
     style(ax)
     ax.plot([0, 1], [0, 1], color=REFERENCE_COLOR, ls="--", lw=1)
-    for color, (variant, tables) in zip(LINE_COLORS, runs.items(), strict=False):
-        curves = []
+    for color, variant, tables in curves_to_draw:
+        curves, areas = [], []
         for table in tables:
-            false_positives, true_positives, _ = roc_curve(
-                table["target"].to_numpy(), table["prediction"].to_numpy()
-            )
+            pair = table["target"].to_numpy(), table["prediction"].to_numpy()
+            false_positives, true_positives, _ = roc_curve(*pair)
             curves.append(np.interp(grid, false_positives, true_positives))
-        mean_auc = auc.xs(variant, level="variant").mean()
-        label = f"{variant}, AUC {mean_auc:.3f}"
+            areas.append(roc_auc(*pair))
+        label = f"{variant}, AUC {np.mean(areas):.3f}"
         ax.plot(grid, np.mean(curves, axis=0), color=color, lw=1.8, label=label)
     ax.set_aspect("equal")
     ax.set_xlabel("false positive rate", fontsize=9)
@@ -271,26 +290,46 @@ def best_reference(
     return means.idxmax(), means.max()
 
 
+def run_directories(results_dir: Path, experiment: str) -> dict[str, list[Path]]:
+    """Return the directories of all seeds of every variant."""
+    directories: dict[str, list[Path]] = {}
+    for (variant, _), path in find_runs(results_dir, experiment).items():
+        directories.setdefault(variant, []).append(path)
+    return directories
+
+
+def select_rows(table: pd.DataFrame, output: str, split: str) -> pd.DataFrame:
+    return table[(table["output"] == output) & (table["split"] == split)]
+
+
 def main() -> None:
     args = parse_args()
     metrics = load_metrics(args.results_dir, [args.experiment], args.split)
-    directories: dict[str, list[Path]] = {}
-    for (variant, _), path in find_runs(args.results_dir, args.experiment).items():
-        directories.setdefault(variant, []).append(path)
+    directories = run_directories(args.results_dir, args.experiment)
+    if args.variants is not None:
+        unknown = sorted(set(args.variants) - set(directories))
+        if unknown:
+            raise SystemExit(f"Unknown variants: {', '.join(unknown)}")
+        # Rows of the metrics and figures follow the order of the option.
+        directories = {name: directories[name] for name in args.variants}
+        metrics = pd.concat(
+            metrics[metrics.index.get_level_values("variant") == name]
+            for name in args.variants
+        )
     predictions = {
         variant: [load_predictions(path) for path in paths]
         for variant, paths in directories.items()
     }
 
     for output, (metric, _, _, task) in OUTPUTS.items():
-        if metric not in metrics:
+        # The shown variants may all belong to the other task.
+        values = metrics[metric].dropna() if metric in metrics else ()
+        if len(values) == 0:
             continue
-        values = metrics[metric].dropna()
         variants = list(dict.fromkeys(values.index.get_level_values("variant")))
         tables = {
             variant: [
-                table[(table["output"] == output) & (table["split"] == args.split)]
-                for table in predictions[variant]
+                select_rows(table, output, args.split) for table in predictions[variant]
             ]
             for variant in variants
         }
@@ -313,7 +352,13 @@ def main() -> None:
             figures["errors"] = plot_errors(joined)
             figures["scatter"] = plot_scatter(joined)
         else:
-            figures["roc"] = plot_roc(tables, values)
+            curve = None
+            if reference is not None:
+                name = reference[0]
+                paths = run_directories(args.results_dir, args.reference)[name]
+                loaded = [load_predictions(path) for path in paths]
+                curve = name, [select_rows(t, output, args.split) for t in loaded]
+            figures["roc"] = plot_roc(tables, curve)
 
         suffix = "" if args.split == "val" else f"_{args.split}"
         for name, fig in figures.items():

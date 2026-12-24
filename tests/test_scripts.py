@@ -120,6 +120,60 @@ def test_experiment_from_configuration_to_figures(
     }
     assert {path.name for path in figures.iterdir()} == expected
 
+    # Only the figures of the task of the chosen variant are drawn.
+    chosen = tmp_path / "chosen"
+    options = ("--variants", "temp_minmax", *paths, "--figures-dir", chosen)
+    run_script("make_plots", monkeypatch, "e99_small", *options)
+    assert {path.name for path in chosen.iterdir()} == {
+        name for name in expected if "e99" in name and "wind" not in name
+    } - {"e99_small_roc.pdf"}
+
+
+def test_final_evaluation_stores_averaged_forecasts(
+    small_data_dir, tmp_path, monkeypatch, capsys
+) -> None:
+    (tmp_path / "final.toml").write_text(
+        BASE.replace('"base"', '"final"\nseeds = [0, 1]'), encoding="utf-8"
+    )
+    directory = tmp_path / "results"
+    paths = ("--data-dir", small_data_dir, "--results-dir", directory)
+
+    run_script(
+        "evaluate_final", monkeypatch, "--config", tmp_path / "final.toml", *paths
+    )
+
+    output = capsys.readouterr().out
+    names = {path.name for path in (directory / "final").iterdir()}
+    assert names == {
+        f"{model}_{phase}{suffix}"
+        for phase in ("train", "refit")
+        for model, suffix in (
+            ("temp_base", ""),
+            ("temp_base", "_mean"),
+            ("temp_city_regression", ""),
+        )
+    }
+    assert all(name in output for name in names)
+    options = ("--split", "test", "--results-dir", directory)
+    tables = ("--tables-dir", tmp_path / "tables")
+    run_script("summarize_results", monkeypatch, "final", *options, *tables)
+    summary = pd.read_csv(directory / "final" / "summary_test.csv", index_col=[0, 1])
+    assert summary.loc[("final", "temp_base_refit"), "runs"] == 2
+
+    # Networks of the second phase have no validation curves.
+    figures = tmp_path / "figures"
+    options = (*options, "--figures-dir", figures)
+    shown = ("temp_base_refit", "temp_base_refit_mean")
+    run_script("make_plots", monkeypatch, "final", "--variants", *shown, *options)
+    assert {path.name for path in figures.iterdir()} == {
+        f"final_{figure}_test.pdf"
+        for figure in ("comparison_temp", "curves_temp", "errors", "scatter")
+    }
+    with pytest.raises(SystemExit, match="Unknown variants: temp_other"):
+        run_script(
+            "make_plots", monkeypatch, "final", "--variants", "temp_other", *options
+        )
+
 
 def test_invalid_configuration_stops_before_training(tmp_path, monkeypatch) -> None:
     (tmp_path / "good.toml").write_text(BASE, encoding="utf-8")
