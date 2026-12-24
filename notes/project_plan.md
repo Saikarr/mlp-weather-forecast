@@ -322,7 +322,7 @@ Branch: `feature/training-loop`.
 - [x] [W] Optymalizator Adam z parametrami z konfiguracji (lr, opcjonalnie weight decay).
 - [ ] [O] SGD i SGD z momentum dla opcjonalnej serii E13.
 - [x] [W] Zamiana tablic z `features.py` na tensory PyTorch.
-- [x] [W] Standaryzowane wartości dnia `X` jako cel pomocniczy modelu dwuetapowego (statystyki z train). Opcja `skipped_day` w `features.py`. W serii E06 wszystkie warianty używają okien z kompletnym dniem `X` (`build_windows(skipped_columns=...)`), czyli o 117 / 14 / 21 mniej (train / val / test).
+- [x] [W] Standaryzowane wartości dnia `X` jako cel pomocniczy modelu dwuetapowego (statystyki z train). Opcja `skipped_day` w `features.py`. W serii E06 wszystkie warianty używają okien z kompletnym dniem `X` (`build_windows(skipped_columns=...)`). Model przewiduje wszystkie 9 cech dnia `X`, więc okien jest o 549 / 47 / 33 mniej (train / val / test).
 - [x] [W] Pętla uczenia na mini-batchach z losowym tasowaniem kontrolowanym seedem.
 - [x] [W] Po każdej epoce: strata train i val, główna metryka na val (odsetek trafień / AUC), zapis do historii.
 - [x] [W] Early stopping według straty lub głównej metryki na val (`patience`), przywrócenie najlepszych wag. Domyślnie strata (decyzja w sekcji 6.1).
@@ -373,10 +373,10 @@ Każda seria: plik `configs/experiments/eNN_<nazwa>.toml`, uruchomienie, tabela 
 | E02 | Normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto, standaryzacja per miasto razem z celem temperatury per miasto | H1 | [W] | tak |
 | E03 | Kodowanie miasta: brak, one-hot, współrzędne geograficzne | H2 | [W] | |
 | E04 | Kodowanie celu temperatury: wartość bezwzględna, delta, standaryzacja per miasto; dla wiatru [O]: klasyfikacja vs regresja prędkości | H3 | [W] | tak |
-| E05 | Agregacja okna: `flatten`, `mean_trend`, `mean`, `blocks` (`DayBlockMLP`, wspólne wagi) | H5, H6 | [W] | |
-| E06 | Dzień pośredni `X`: bez, model dwuetapowy (A zamrożony), uczenie łączne, wariant diagnostyczny z prawdziwym `X` | H7 | [W] | |
-| E07 | Multitask vs osobne modele, kilka wartości $\lambda$ | H8 | [W] | |
-| E08 | Powtarzalność: konfiguracja bazowa dla 10+ seedów, rozkład wyników; [O] osobny wpływ seeda inicjalizacji wag i seeda kolejności mini-batchy | H9 | [W] | |
+| E05 | Agregacja okna: `flatten`, `mean_trend`, `mean`, `blocks` (`DayBlockMLP`, wspólne wagi, enkoder 16-4 i 16-8) | H5, H6 | [W] | |
+| E06 | Dzień pośredni `X` (wszystkie 9 cech): bez, model dwuetapowy (A zamrożony), uczenie łączne, wariant diagnostyczny z prawdziwym `X` | H7 | [W] | |
+| E07 | Multitask vs osobne modele, $\lambda$ = 0.03, 0.1, 0.3, 1 i 3 | H8 | [W] | |
+| E08 | Powtarzalność: konfiguracja bazowa dla 20 seedów, rozkład wyników; najważniejsze porównania z E01 - E06 powtórzone na 20 seedach; [O] osobny wpływ seeda inicjalizacji wag i seeda kolejności mini-batchy | H9 | [W] | |
 | E09 | Funkcje aktywacji: ReLU, tanh, sigmoid (z inicjalizacją dopasowaną do aktywacji) | HO5 | [O] | |
 | E10 | Funkcje kosztu (wiatr): BCE vs BCE z `pos_weight` | HO1 | [O] | |
 | E11 | Architektura: liczba warstw ukrytych 0 - 4, liczba neuronów 16 - 256 (siatka ograniczona do sensownych kombinacji) | HO2 | [O] | |
@@ -385,19 +385,19 @@ Każda seria: plik `configs/experiments/eNN_<nazwa>.toml`, uruchomienie, tabela 
 | E14 | Ablacja cech wejściowych (np. bez wilgotności / ciśnienia / kierunku wiatru / opisu pogody) | - | [O] | |
 | E15 | Cechy z innych miast | - | [O] | |
 
-Uwaga do E05: `DayBlockMLP` z taką samą głowicą jak bazowy MLP (enkoder 16-8, głowica 64-64) ma 8553 parametry, czyli więcej niż MLP (8449), bo głowica dostaje 24 liczby zamiast 27 cech pogodowych, a sam enkoder ma 296 parametrów. H5 mówi o mniejszej liczbie parametrów, więc wariant `blocks` potrzebuje krótszego opisu dnia, np. enkodera 16-4 (7717 parametrów).
+Uwaga do E05: `DayBlockMLP` z taką samą głowicą jak bazowy MLP (enkoder 16-8, głowica 64-64) ma 8553 parametry, czyli więcej niż MLP (8449), bo głowica dostaje 24 liczby zamiast 27 cech pogodowych, a sam enkoder ma 296 parametrów. H5 mówi o mniejszej liczbie parametrów, więc wariant `blocks` potrzebuje krótszego opisu dnia, np. enkodera 16-4 (7717 parametrów). Badamy oba rozmiary: H5 oceniamy na 16-4, a 16-8 pokazuje, ile kosztuje krótszy opis dnia.
 
 Serie E00 - E08 odpowiadają hipotezom z konspektu. Serie E09 - E15 są opcjonalne (hipotezy dodatkowe z sekcji 5) i wykonujemy je tylko wtedy, gdy starczy czasu. Każdą wykonaną serię opisujemy w raporcie.
 
 - [x] E00
 - [x] E01
 - [x] E02
-- [ ] E03
+- [x] E03
 - [x] E04
-- [ ] E05
-- [ ] E06
-- [ ] E07
-- [ ] E08
+- [x] E05
+- [x] E06
+- [x] E07
+- [x] E08
 - [ ] E09
 - [ ] E10
 - [ ] E11
@@ -405,13 +405,14 @@ Serie E00 - E08 odpowiadają hipotezom z konspektu. Serie E09 - E15 są opcjonal
 - [ ] E13
 - [ ] E14
 - [ ] E15
-- [x] [W] Wyniki częściowe (kamień milowy 3): krótkie podsumowanie serii E00, E01, E02, E04 (tabele, wykresy, wstępne wnioski). Podsumowanie jest na początku `notes/experiments_log.md`.
+- [x] [W] Wyniki częściowe (kamień milowy 3): krótkie podsumowanie serii E00, E01, E02, E04 (tabele, wykresy, wstępne wnioski).
+- [x] [W] Podsumowanie serii E00 - E08 i ocena hipotez H1 - H9 (na początku `notes/experiments_log.md`).
 
 ### Etap 10. Model końcowy i ewaluacja na zbiorze testowym
 
 Branch: `feature/final-model`.
 
-- [ ] [W] Złożenie konfiguracji końcowej z najlepszych wariantów (wybór wyłącznie na podstawie wyników na val). Do sprawdzenia, czy sumują się zyski z E01 (MAE lub Huber), E02 (wejścia i cel per miasto) i E04 (cel jako zmiana).
+- [ ] [W] Złożenie konfiguracji końcowej z najlepszych wariantów (wybór wyłącznie na podstawie wyników na val). Do sprawdzenia, czy sumują się zyski z E01 (MAE lub Huber), E02 (wejścia i cel per miasto), E04 (cel jako zmiana) i E06 (dodatkowe uczenie na dniu `X`). Różnice między najlepszymi wariantami są małe, więc porównujemy je na 20 seedach.
 - [ ] [W] Uczenie modeli końcowych dla wielu seedów. Opcjonalnie ponowne uczenie na train + val z liczbą epok ustaloną na val.
 - [ ] [W] Jednorazowa ewaluacja na zbiorze testowym: odsetek trafień, MAE, RMSE dla temperatury, AUC i krzywa ROC dla wiatru, porównanie z baseline'ami.
 - [ ] [Z] Analiza błędów: per miasto, per pora roku, największe błędy.
@@ -520,7 +521,7 @@ Współczynnik uczenia: konspekt podawał $10^{-3}$ jako propozycję. W prototyp
 ### 6.2. Zasady
 
 - **Jeden czynnik naraz:** każda seria zmienia jeden aspekt konfiguracji bazowej. Wyjątek: jeden wariant E02 (tylko temperatura) standaryzuje per miasto jednocześnie wejścia i cel, bo przy celu globalnym niedopasowanie skal mogłoby zafałszować ocenę H1. Porównujemy go z wariantem E04 z celem per miasto i wejściami standaryzowanymi globalnie, więc różnią się tylko normalizacją wejść. Konfiguracja bazowa pozostaje taka sama we wszystkich seriach, a połączenie najlepszych wariantów sprawdzamy dopiero w etapie 10.
-- **Wiele seedów:** każdy wariant uruchamiamy dla co najmniej 5 seedów (losowa inicjalizacja wag i kolejność mini-batchy). Raportujemy średnią i odchylenie standardowe. Różnice mniejsze niż rozrzut między seedami traktujemy jako nieistotne.
+- **Wiele seedów:** każdy wariant uruchamiamy dla co najmniej 5 seedów (losowa inicjalizacja wag i kolejność mini-batchy). Raportujemy średnią i odchylenie standardowe. Różnice mniejsze niż rozrzut między seedami traktujemy jako nieistotne. Według E08 pięć seedów wystarcza do rozstrzygnięcia różnic od ok. 0.7 pp. trafień, a mniejsze sprawdzamy na 20 seedach.
 - **Wybór na val, ocena na test:** wszystkie decyzje (warianty, hiperparametry, early stopping) podejmujemy na zbiorze walidacyjnym. Zbiór testowy służy tylko do końcowej ewaluacji w etapie 10.
 - **Brak przecieków:** statystyki kodowania tylko z train, okna nie przekraczają granic zbiorów, dzień `X` nigdy nie jest wejściem (poza wyraźnie oznaczonym wariantem diagnostycznym w E06).
 - **Uczciwe porównania architektur:** przy porównaniu architektur podajemy liczbę parametrów, a tam gdzie ma to sens, porównujemy modele o podobnej liczbie parametrów.
@@ -544,7 +545,7 @@ Próg dla accuracy i F1 wyznaczamy na val (maksimum TPR - FPR). F1 interpretujem
 - [x] Wartość `min_hours` i reguły czyszczenia danych (`min_hours = 18`, reguły w `notes/eda.md`).
 - [x] Definicja doby (UTC, bez konwersji na czas lokalny).
 - [ ] Ostateczny podział train / val (proponowany: val = 12.2015 - 11.2016).
-- [x] Liczba seedów (5, w E08 co najmniej 10).
+- [x] Liczba seedów (5, w E08 20).
 - [x] Współczynnik uczenia konfiguracji bazowej ($3 \cdot 10^{-4}$, uzasadnienie w sekcji 6.1).
 - [ ] Czy uwzględniamy opis pogody (`weather_description`) jako cechę i jak grupujemy kategorie.
 - [x] Sposób kompilacji LaTeX (lokalnie: MiKTeX + `latexmk`, `pdflatex`, `biber`; PDF commitowany do repozytorium).

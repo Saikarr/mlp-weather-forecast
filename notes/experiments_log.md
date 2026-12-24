@@ -1,6 +1,6 @@
 # Dziennik eksperymentów
 
-Wszystkie wyniki pochodzą ze zbioru walidacyjnego (12 498 okien, 12.2015 - 11.2016) i są podane jako średnia $\pm$ odchylenie standardowe z 5 seedów (0 - 4). Zbiór testowy oceniamy tylko dla predyktorów odniesienia (E00). Różnice mniejsze niż rozrzut między seedami uznajemy za nieistotne.
+Wszystkie wyniki pochodzą ze zbioru walidacyjnego (12 498 okien, 12.2015 - 11.2016) i są podane jako średnia $\pm$ odchylenie standardowe z 5 seedów (0 - 4), a w E08 z 20 seedów (0 - 19). Zbiór testowy oceniamy tylko dla predyktorów odniesienia (E00). Różnice mniejsze niż rozrzut między seedami uznajemy za nieistotne.
 
 Konfiguracja bazowa (`configs/base_temp.toml`, `configs/base_wind.toml`) jest taka sama we wszystkich seriach. Najlepsze warianty połączymy dopiero przy modelu końcowym.
 
@@ -16,19 +16,28 @@ Serię E00 uruchamia `scripts/run_baselines.py`. Commity podane przy seriach poc
 
 ---
 
-## Podsumowanie wyników częściowych (E00, E01, E02, E04)
+## Podsumowanie (E00 - E08)
+
+Różnice trafień dla H1 - H7 pochodzą z porównań na 20 seedach (E08), a tam, gdzie ich nie było, z 5 seedów danej serii.
 
 | Hipoteza | Seria | Wynik |
 | --- | --- | --- |
-| H4: MAE i Huber dają więcej trafień niż MSE | E01 | potwierdzona (+1.1 do +1.3 pp. dla MAE i $\delta \leq 2$), ale bez spodziewanego wzrostu RMSE |
-| H1: standaryzacja per miasto jest lepsza niż globalna | E02 | potwierdzona częściowo: tylko dla temperatury i tylko razem z celem per miasto (+0.9 pp.) |
-| H3: przewidywanie zmiany jest lepsze niż wartości bezwzględnej | E04 | potwierdzona (+1.1 pp.) |
+| H1: standaryzacja per miasto jest lepsza niż globalna | E02 | potwierdzona częściowo: tylko dla temperatury i tylko razem z celem per miasto (+1.0 pp.) |
+| H2: kod miasta pomaga, a współrzędne dorównują one-hot | E03 | potwierdzona częściowo: one-hot pomaga (+1.3 pp., +0.017 AUC), ale współrzędne są od niego słabsze (-0.8 pp., -0.015 AUC) |
+| H3: przewidywanie zmiany jest lepsze niż wartości bezwzględnej | E04 | potwierdzona (+1.2 pp.) |
+| H4: MAE i Huber dają więcej trafień niż MSE | E01 | potwierdzona (+1.3 pp. dla MAE), ale bez spodziewanego wzrostu RMSE |
+| H5: bloki dni nie są gorsze, a mają mniej parametrów | E05 | niepotwierdzona: przy mniejszej liczbie parametrów wynik jest gorszy w obu zadaniach (-0.7 pp., -0.008 AUC) |
+| H6: średnia i trend wystarczają, a sama średnia nie | E05 | potwierdzona dla temperatury (-0.3 pp. wobec -3.3 pp.). Dla wiatru trend nie ma znaczenia |
+| H7: predykcja dnia `X` nie poprawia istotnie wyniku | E06, E08 | niepotwierdzona: poprawa jest mała, ale powtarzalna (+0.6 pp., dla wiatru najwyżej +0.002 AUC). To ok. 4% tego, co dałaby znajomość prawdziwego dnia `X` |
+| H8: wspólny model dorównuje osobnym | E07 | potwierdzona dla $\lambda = 0.3$, przy połowie parametrów. Wiatr się nie poprawia |
+| H9: rozrzut między seedami jest mniejszy niż różnice między wariantami | E08 | potwierdzona, ale 5 seedów nie rozstrzyga różnic mniejszych niż ok. 0.7 pp. |
 
-Wstępne wnioski:
+Wnioski:
 
 - Sieć bazowa pokonuje predyktory odniesienia: 53.5% trafień wobec 52.8% regresji liniowej i AUC 0.739 wobec 0.722 regresji logistycznej.
-- Dla temperatury trzy różne zmiany (funkcja kosztu, cel jako zmiana, wejścia i cel per miasto) dają podobny zysk, do ok. 54.6 - 54.9% trafień. Nie wiemy jeszcze, czy te zyski się sumują. Sprawdzimy to przy modelu końcowym.
-- Dla wiatru żadna normalizacja nie jest lepsza od bazowej standaryzacji globalnej.
+- Dla temperatury zysk dają: funkcja kosztu (MAE), cel jako zmiana, wejścia i cel per miasto (po 1.0 - 1.3 pp.) oraz dodatkowe uczenie na dniu `X` (0.6 pp.). Nie wiemy jeszcze, czy te zyski się sumują. Sprawdzimy to przy modelu końcowym.
+- Dla wiatru żaden wariant nie jest wyraźnie lepszy od bazowego. Najlepsze kończą przy AUC 0.739 - 0.741.
+- Pominięcie dnia `X` kosztuje ok. 17 pp. trafień i 0.06 AUC. To wielokrotnie więcej niż jakakolwiek różnica między naszymi wariantami.
 - Regresja liniowa dopasowana osobno do każdego miasta (36 modeli, jednorazowe sprawdzenie poza seriami) daje 55.9% trafień, czyli wciąż więcej niż każdy z tych wariantów.
 
 Ograniczenia: wszystkie porównania dotyczą jednego roku walidacyjnego, a odchylenie między seedami nie obejmuje tego, że inny rok mógłby dać inne różnice. Na tym samym zbiorze działa też early stopping.
@@ -105,6 +114,26 @@ Porównanie dla celu per miasto (różni się tylko normalizacja wejść):
 
 ---
 
+## E03. Kodowanie miasta
+
+- **Data:** 2026-12-24, **commit:** `1822825` (PR #13)
+- **Hipoteza:** H2, jawny kod miasta poprawia wyniki, a współrzędne geograficzne dorównują one-hot przy mniejszej liczbie wejść.
+- **Konfiguracja:** `configs/experiments/e03_city_encoding.toml`, zmienia się tylko kod miasta.
+
+| Kod miasta | Wejścia miasta | Parametry | Trafienia [%] | RMSE | AUC |
+| --- | --- | --- | --- | --- | --- |
+| brak | 0 | 6145 | 52.3 $\pm$ 0.5 | 3.34 $\pm$ 0.01 | 0.722 $\pm$ 0.001 |
+| współrzędne | 2 | 6273 | 52.9 $\pm$ 0.7 | 3.30 $\pm$ 0.01 | 0.724 $\pm$ 0.003 |
+| one-hot (baza) | 36 | 8449 | 53.5 $\pm$ 0.3 | 3.27 $\pm$ 0.02 | 0.739 $\pm$ 0.001 |
+
+**Wnioski:**
+
+- Pierwsza część H2 jest potwierdzona. One-hot daje o 1.3 pp. więcej trafień i o 0.017 wyższe AUC niż brak kodu, dla każdego z 5 seedów. Bez kodu miasta sieć nie jest lepsza od modeli liniowych, które go dostają.
+- Druga część nie jest potwierdzona. Współrzędne są słabsze od one-hot w obu zadaniach: o 0.6 pp. trafień (0.8 pp. na 20 seedach, E08) i o 0.015 AUC. Dla wiatru nie dają prawie nic.
+- Prawdopodobna przyczyna: wietrzność nie zmienia się płynnie z położeniem. Udział dni z silnym wiatrem w train jest słabo powiązany z udziałem w najbliższym mieście (korelacja 0.38), np. w Ejlacie to 62%, a w Beer Szewie, 190 km dalej, 12%. Dla średniej temperatury ta korelacja wynosi 0.87, więc tam współrzędne pomagają bardziej. One-hot pozwala nauczyć się osobnej poprawki dla każdego miasta.
+
+---
+
 ## E04. Kodowanie celu temperatury
 
 - **Data:** 2026-12-24, **commit:** `704051b` (PR #12)
@@ -122,3 +151,133 @@ Porównanie dla celu per miasto (różni się tylko normalizacja wejść):
 - H3 jest potwierdzona. Przewidywanie zmiany daje o 1.1 pp. więcej trafień (dla każdego z 5 seedów), niższe RMSE, a najlepsza epoka przychodzi dwa razy wcześniej.
 - Prawdopodobna przyczyna: sieć startuje w przybliżeniu od prognozy persistence i uczy się tylko poprawki, zamiast odtwarzać cały poziom temperatury.
 - Sam cel per miasto, przy wejściach globalnych, nie zmienia wyniku istotnie. Pomaga dopiero razem z wejściami per miasto (E02).
+
+---
+
+## E05. Agregacja dni wejściowych
+
+- **Data:** 2026-12-24, **commit:** `1822825` (PR #13)
+- **Hipotezy:** H5, bloki dni o wspólnych wagach nie są gorsze od MLP, a mają mniej parametrów. H6, średnia i trend wystarczają (18 wejść zamiast 27), a sama średnia (9 wejść) wyraźnie pogarsza wyniki.
+- **Konfiguracja:** `configs/experiments/e05_aggregation.toml`. Bloki dni mają enkoder 16-4 (opis dnia z 4 liczb) lub 16-8 (z 8 liczb) i taką samą głowicę jak pozostałe warianty.
+
+| Wariant | Parametry | Trafienia [%] | RMSE | AUC |
+| --- | --- | --- | --- | --- |
+| wszystkie dni, `flatten` (baza) | 8449 | 53.5 $\pm$ 0.3 | 3.27 $\pm$ 0.02 | 0.739 $\pm$ 0.001 |
+| średnia i trend | 7873 | 53.7 $\pm$ 0.5 | 3.30 $\pm$ 0.02 | 0.735 $\pm$ 0.003 |
+| średnia | 7297 | 50.2 $\pm$ 0.6 | 3.52 $\pm$ 0.02 | 0.735 $\pm$ 0.001 |
+| bloki dni 16-4 | 7717 | 52.2 $\pm$ 1.1 | 3.33 $\pm$ 0.02 | 0.731 $\pm$ 0.002 |
+| bloki dni 16-8 | 8553 | 52.7 $\pm$ 1.2 | 3.30 $\pm$ 0.03 | 0.734 $\pm$ 0.003 |
+
+**Wnioski:**
+
+- H5 nie jest potwierdzona. Bloki 16-4, które mają o 9% mniej parametrów niż baza, są słabsze w obu zadaniach: -1.3 pp. trafień (na 20 seedach, E08, -0.7 pp. i gorsze RMSE dla 18 z nich) i -0.008 AUC. Dłuższy opis dnia (16-8) zmniejsza stratę, ale nadal nie daje lepszego wyniku niż baza, choć parametrów jest już więcej.
+- Bloki mają też ok. 2 razy większy rozrzut trafień między seedami niż baza (na 20 seedach). Sprawdziliśmy, że żaden z 4 neuronów opisu dnia nie jest stale nieaktywny, więc nie to jest przyczyną. Bloki są gorsze również na train (RMSE 3.19 wobec 3.04), co wskazuje na zbyt krótki opis dnia, a nie na przeuczenie.
+- H6 jest potwierdzona dla temperatury. Średnia i trend dają prawie tyle samo trafień co pełne dni (na 20 seedach -0.3 pp., nieistotnie), choć RMSE jest nieco wyższe (3.31 wobec 3.25 na 20 seedach). Sama średnia traci 3.3 pp. i spada do poziomu persistence (50.7%).
+- Dla wiatru oba warianty są tak samo dobre (0.735) i tylko o 0.003 słabsze od bazy. Kierunek zmian pogody pomaga więc przewidzieć temperaturę, ale nie wiatr.
+
+---
+
+## E06. Dzień pośredni `X`
+
+- **Data:** 2026-12-24, **commit:** `1822825` (PR #13)
+- **Hipoteza:** H7, predykcja dnia `X` jako dodatkowe wejście nie poprawia istotnie predykcji dnia `O`. Prawdziwe wartości `X` pokazują górne ograniczenie poprawy.
+- **Konfiguracja:** `configs/experiments/e06_skipped_day.toml`. Pierwsza sieć przewiduje wszystkie 9 cech dnia `X`, a druga dostaje te predykcje razem z dniami `I`. Wszystkie warianty używają okien z kompletnym dniem `X` (36 688 w train i 12 451 w val), dlatego wynik bazy różni się trochę od innych serii.
+
+| Wariant | Parametry | Trafienia [%] | RMSE | AUC |
+| --- | --- | --- | --- | --- |
+| bez dnia `X` (baza) | 8449 | 53.8 $\pm$ 0.5 | 3.26 $\pm$ 0.01 | 0.739 $\pm$ 0.001 |
+| pierwsza sieć zamrożona | 17994 | 54.2 $\pm$ 0.3 | 3.25 $\pm$ 0.01 | 0.741 $\pm$ 0.002 |
+| uczenie łączne | 17994 | 54.2 $\pm$ 0.3 | 3.25 $\pm$ 0.02 | 0.740 $\pm$ 0.002 |
+| prawdziwy dzień `X` (diagnostycznie) | 17994 | 70.7 $\pm$ 0.3 | 2.17 $\pm$ 0.01 | 0.800 $\pm$ 0.001 |
+
+Wariant diagnostyczny nie jest dozwoloną prognozą: używa danych, których w dniu prognozy nie znamy.
+
+**Wnioski:**
+
+- Na 5 seedach poprawa mieści się w rozrzucie (+0.3 pp. i +0.001 AUC), co zgadzałoby się z H7. Ponieważ dla trafień była bliska granicy rozrzutu, powtórzyliśmy porównanie na 20 seedach. Ostateczna ocena H7 jest przy E08.
+- Znajomość dnia `X` dałaby 70.7% trafień i AUC 0.800. Pominięcie tego dnia kosztuje więc ok. 17 pp. trafień i 0.06 AUC.
+
+---
+
+## E07. Wspólny model dla obu zadań
+
+- **Data:** 2026-12-24, **commit:** `1822825` (PR #13)
+- **Hipoteza:** H8, wspólny model daje wyniki porównywalne z osobnymi, a dla wiatru może je poprawić.
+- **Konfiguracja:** `configs/experiments/e07_multitask.toml`. Wspólne warstwy 64-64 i dwa wyjścia, koszt $L_{temp} + \lambda L_{wind}$. Na val koszt wiatru (ok. 0.60) jest ok. 5 razy większy niż koszt temperatury (ok. 0.11), więc oba składniki są równe przy $\lambda$ ok. 0.2.
+
+| Wariant | Parametry | Trafienia [%] | RMSE | AUC | Najlepsza epoka |
+| --- | --- | --- | --- | --- | --- |
+| osobne modele (baza) | 2 x 8449 | 53.5 $\pm$ 0.3 | 3.27 $\pm$ 0.02 | 0.739 $\pm$ 0.001 | 28 / 16 |
+| $\lambda = 0.03$ | 8514 | 53.6 $\pm$ 0.4 | 3.27 $\pm$ 0.02 | 0.717 $\pm$ 0.006 | 30 |
+| $\lambda = 0.1$ | 8514 | 53.8 $\pm$ 0.2 | 3.26 $\pm$ 0.01 | 0.730 $\pm$ 0.002 | 36 |
+| $\lambda = 0.3$ | 8514 | 53.8 $\pm$ 0.2 | 3.25 $\pm$ 0.01 | 0.737 $\pm$ 0.001 | 36 |
+| $\lambda = 1$ | 8514 | 53.2 $\pm$ 0.6 | 3.26 $\pm$ 0.02 | 0.739 $\pm$ 0.001 | 29 |
+| $\lambda = 3$ | 8514 | 51.9 $\pm$ 0.5 | 3.33 $\pm$ 0.02 | 0.740 $\pm$ 0.001 | 20 |
+
+**Wnioski:**
+
+- Główna część H8 jest potwierdzona. Przy $\lambda = 0.3$ jedna sieć daje wyniki porównywalne z dwiema osobnymi (53.8% i 0.737 wobec 53.5% i 0.739), a ma o połowę mniej parametrów niż one razem.
+- Poprawy dla wiatru nie ma. Najwyższe AUC (0.740 przy $\lambda = 3$) różni się od osobnego modelu o 0.001, czyli mieści się w rozrzucie.
+- $\lambda$ działa jak suwak między zadaniami. Za małe zaniedbuje wiatr (przy 0.03 AUC jest niższe niż w regresji logistycznej), a za duże temperaturę (przy 3 trafień jest mniej niż w regresji liniowej).
+
+---
+
+## E08. Powtarzalność
+
+- **Data:** 2026-12-24, **commity:** `1822825` (konfiguracja bazowa) i `63158ca` (pozostałe porównania) (PR #13)
+- **Hipoteza:** H9, rozrzut między seedami jest mniejszy niż różnice między najlepszymi i najgorszymi wariantami w E01 - E07.
+- **Konfiguracja:** 20 seedów (0 - 19) w trzech plikach z `configs/experiments/`: `e08_repeatability.toml` (konfiguracja bazowa), `e08_key_variants.toml` (warianty temperatury z E01 - E05) i `e08_skipped_day.toml` (E06 z dodatkową siecią kontrolną).
+
+### Rozrzut konfiguracji bazowej
+
+| Miara | Średnia | Odchylenie | Najgorszy seed | Najlepszy seed |
+| --- | --- | --- | --- | --- |
+| Trafienia [%] | 53.5 | 0.58 | 52.2 | 54.8 |
+| RMSE | 3.25 | 0.02 | 3.30 | 3.21 |
+| AUC | 0.738 | 0.0013 | 0.736 | 0.740 |
+
+Różnica między najlepszym i najgorszym wariantem serii (średnie z 5 seedów):
+
+| Seria | Trafienia [pp.] | AUC |
+| --- | --- | --- |
+| E01 funkcja kosztu | 1.3 | - |
+| E02 normalizacja | 2.5 | 0.019 |
+| E03 kod miasta | 1.3 | 0.017 |
+| E04 cel temperatury | 1.1 | - |
+| E05 agregacja | 3.5 | 0.008 |
+| E06 dzień `X` (bez wariantu diagnostycznego) | 0.3 | 0.001 |
+| E07 wspólny model | 1.9 | 0.022 |
+
+### Porównania temperatury na 20 seedach
+
+| Wariant | Trafienia [%] | RMSE | Różnica trafień [pp.] | Lepszy dla |
+| --- | --- | --- | --- | --- |
+| baza | 53.5 $\pm$ 0.6 | 3.25 $\pm$ 0.02 | - | - |
+| MAE (H4) | 54.9 $\pm$ 0.3 | 3.21 $\pm$ 0.01 | +1.3 | 20/20 |
+| cel jako zmiana (H3) | 54.7 $\pm$ 0.4 | 3.22 $\pm$ 0.02 | +1.2 | 20/20 |
+| wejścia per miasto (H1) | 52.4 $\pm$ 0.4 | 3.34 $\pm$ 0.02 | -1.2 | 1/20 |
+| cel per miasto (H1) | 53.5 $\pm$ 0.3 | 3.29 $\pm$ 0.02 | 0.0 | 8/20 |
+| wejścia i cel per miasto (H1) | 54.5 $\pm$ 0.3 | 3.26 $\pm$ 0.03 | +1.0 | 18/20 |
+| współrzędne (H2) | 52.7 $\pm$ 0.4 | 3.30 $\pm$ 0.02 | -0.8 | 1/20 |
+| średnia i trend (H6) | 53.3 $\pm$ 0.5 | 3.31 $\pm$ 0.02 | -0.3 | 7/20 |
+| bloki dni 16-4 (H5) | 52.9 $\pm$ 1.2 | 3.31 $\pm$ 0.04 | -0.7 | 7/20 |
+| bloki dni 16-8 (H5) | 53.2 $\pm$ 0.9 | 3.30 $\pm$ 0.03 | -0.3 | 8/20 |
+
+### Dzień `X` na 20 seedach
+
+Sieć kontrolna ma taką samą budowę i uczy się tak samo jak w wariancie łącznym, ale jej koszt nie obejmuje dnia `X`. Pokazuje, ile daje sama większa sieć.
+
+| Wariant | Trafienia [%] | RMSE | AUC | Lepszy od bazy dla (trafienia / AUC) |
+| --- | --- | --- | --- | --- |
+| bez dnia `X` (baza) | 53.5 $\pm$ 0.5 | 3.25 $\pm$ 0.02 | 0.738 $\pm$ 0.002 | - |
+| sieć kontrolna | 53.7 $\pm$ 0.4 | 3.27 $\pm$ 0.02 | 0.737 $\pm$ 0.002 | 12/20 / 4/20 |
+| pierwsza sieć zamrożona | 54.2 $\pm$ 0.5 | 3.25 $\pm$ 0.02 | 0.741 $\pm$ 0.002 | 16/20 / 15/20 |
+| uczenie łączne | 54.1 $\pm$ 0.5 | 3.24 $\pm$ 0.02 | 0.739 $\pm$ 0.002 | 16/20 / 14/20 |
+
+**Wnioski:**
+
+- H9 jest potwierdzona. Odchylenie między seedami (0.58 pp. i 0.0013 AUC) jest mniejsze niż różnice w każdej serii poza E06, gdzie poprawa jest bardzo mała.
+- Pojedyncze uczenie nie wystarcza do porównań: najlepszy i najgorszy seed tej samej konfiguracji różnią się o 2.7 pp., czyli bardziej niż większość wariantów.
+- Pięć seedów to za mało dla małych różnic. Pierwsze 5 seedów bazy dawało odchylenie 0.33 pp. zamiast 0.58 pp. Różnica dwóch średnich z 5 seedów ma błąd standardowy ok. 0.37 pp., więc pewne są dopiero różnice od ok. 0.7 pp. Przykład: średnia i trend wypadła na 5 seedach o 0.2 pp. lepiej od bazy, a na 20 o 0.3 pp. gorzej.
+- Oceny H1 - H6 się nie zmieniają. MAE, cel jako zmiana oraz wejścia i cel per miasto wygrywają prawie dla każdego seeda.
+- H7 nie jest potwierdzona. Dodatkowe uczenie na dniu `X` daje małą, ale powtarzalną poprawę: o ok. 0.6 pp. trafień i najwyżej 0.002 AUC. Nie wynika ona z większej sieci, bo sieć kontrolna nie jest istotnie lepsza od bazy. Predykcja dnia `X` rzeczywiście nie wnosi nowych danych wejściowych, ale prawdziwe wartości dnia `X` są w uczeniu dodatkowym sygnałem. W praktyce zysk jest niewielki: ok. 4% z 17 pp., które dałaby znajomość tego dnia.

@@ -192,7 +192,18 @@ predictions.csv.gz   target and prediction of every window (without the training
 history.csv          losses and metrics after every epoch (trained models only)
 ```
 
-The files in `configs/experiments/` compare loss functions (`e01_losses`), normalizations of the inputs (`e02_normalization`) and encodings of the temperature target (`e04_temperature_target`). Their results are described in `notes/experiments_log.md` (in Polish).
+The files in `configs/experiments/` compare:
+
+- `e01_losses` - loss functions of the temperature model
+- `e02_normalization` - normalizations of the inputs
+- `e03_city_encoding` - encodings of the city
+- `e04_temperature_target` - encodings of the temperature target
+- `e05_aggregation` - ways of passing the three input days, including day blocks with shared weights
+- `e06_skipped_day` - two-stage models that first predict the skipped day
+- `e07_multitask` - one network for both tasks and two separate ones
+- `e08_repeatability`, `e08_key_variants`, `e08_skipped_day` - the base configuration and the closest comparisons repeated with 20 seeds
+
+Their results are described in `notes/experiments_log.md` (in Polish).
 
 Base configurations on the validation split (mean and standard deviation over 5 seeds):
 
