@@ -1,68 +1,140 @@
-import json
-import tomllib
-
+import numpy as np
 import pandas as pd
+import pytest
 
-from weather_mlp.experiment import load_predictions, run_dir, save_run
-from weather_mlp.reproducibility import run_metadata
+from weather_mlp.config import Experiment, RunConfig
+from weather_mlp.experiment import (
+    evaluate_predictions,
+    load_datasets,
+    run_experiment,
+    run_single,
+)
+from weather_mlp.features import FeatureConfig
+from weather_mlp.metrics import roc_auc, youden_threshold
+from weather_mlp.results import load_predictions, run_dir
 
-
-def example_predictions() -> pd.DataFrame:
-    index = pd.MultiIndex.from_product(
-        [["Alpha", "Beta"], pd.date_range("2016-01-05", periods=2)],
-        names=["city", "date"],
-    )
-    return pd.DataFrame(
-        {
-            "split": ["val"] * 4,
-            "target": [1.25, -3.5, 0.0, 12.0],
-            "prediction": [1.0, -3.0, 0.1 + 0.2, 1 / 3],
-        },
-        index=index,
-    )
-
-
-def test_run_dir_layout(tmp_path) -> None:
-    assert run_dir(tmp_path, "e01", "mse", 3) == tmp_path / "e01" / "mse" / "seed_3"
-    assert run_dir(tmp_path, "e00", "x", None) == tmp_path / "e00" / "x" / "seed_0"
-
-
-def test_saved_run_can_be_read_back(tmp_path) -> None:
-    directory = run_dir(tmp_path, "e00", "example", None)
-    config = {"task": "temp", "model": {"type": "example", "days": 31}}
-    metrics = {"val": {"hit_rate": 0.5, "mae": 1.25}}
-    predictions = example_predictions()
-
-    save_run(directory, config, run_metadata(seed=None), metrics, predictions)
-
-    assert tomllib.loads((directory / "config.toml").read_text("utf-8")) == config
-    assert json.loads((directory / "metrics.json").read_text("utf-8")) == metrics
-    loaded = load_predictions(directory)
-    pd.testing.assert_index_equal(loaded.index, predictions.index, check_names=True)
-    assert list(loaded["split"]) == ["val"] * 4
-    # Full precision, so that metrics can be recomputed exactly from the file.
-    assert list(loaded["prediction"]) == list(predictions["prediction"])
-    assert list(loaded["target"]) == list(predictions["target"])
+FAST = {"max_epochs": 2, "batch_size": 64}
+TWO_STAGE = {"type": "two_stage", "first_sizes": [8], "hidden_sizes": [8]}
+MODELS = {
+    "temp_mlp": {"target": {"task": "temp"}, "model": {"hidden_sizes": [8]}},
+    "wind_blocks": {
+        "data": {"aggregation": "blocks"},
+        "target": {"task": "wind"},
+        "model": {"type": "blocks", "encoder_sizes": [4], "hidden_sizes": [8]},
+    },
+    "multitask": {
+        "target": {"task": "multitask"},
+        "model": {"type": "multitask", "head_sizes": [], "hidden_sizes": [8]},
+    },
+    "temp_frozen": {
+        "target": {"task": "temp", "skipped_day": ["temp_mean"]},
+        "model": TWO_STAGE | {"mode": "frozen"},
+    },
+    "wind_true_day": {
+        "target": {"task": "wind", "skipped_day": ["temp_mean", "wind_speed_max"]},
+        "model": TWO_STAGE | {"mode": "true_day"},
+    },
+}
 
 
-def test_training_history_is_stored_when_given(tmp_path) -> None:
-    index = pd.RangeIndex(1, 4, name="epoch")
-    history = pd.DataFrame({"val_loss": [0.9, 0.5, 1 / 3]}, index=index)
-    metrics = {"val": {"hit_rate": 0.5}}
-
-    save_run(tmp_path / "a", {}, {}, metrics, example_predictions(), history)
-    save_run(tmp_path / "b", {}, {}, metrics, example_predictions())
-
-    loaded = pd.read_csv(tmp_path / "a" / "history.csv", index_col="epoch")
-    pd.testing.assert_frame_equal(loaded, history, check_index_type=False)
-    assert not (tmp_path / "b" / "history.csv").exists()
+def config(name: str) -> RunConfig:
+    return RunConfig.from_dict(MODELS[name] | {"training": FAST})
 
 
-def test_run_metadata_identifies_program_and_data_split() -> None:
-    meta = run_metadata(seed=7)
+def example_table() -> pd.DataFrame:
+    rng = np.random.default_rng(1)
+    parts = []
+    for split, n in (("val", 40), ("test", 30)):
+        temperature = rng.normal(size=n)
+        wind = (rng.random(n) > 0.5).astype(float)
+        for output, target in (("temperature", temperature), ("wind", wind)):
+            prediction = target + rng.normal(size=n)
+            columns = {"target": target, "prediction": prediction}
+            parts.append(pd.DataFrame({"split": split, "output": output, **columns}))
+    return pd.concat(parts, ignore_index=True)
 
-    assert meta["seed"] == 7
-    assert set(meta["packages"]) == {"weather-mlp", "numpy", "pandas", "torch"}
-    assert meta["split_ranges"]["val"] == ["2015-12-01", "2016-11-30"]
-    assert json.loads(json.dumps(meta)) == meta
-    assert meta["git_commit"] is None or len(meta["git_commit"]) == 40
+
+def test_metrics_of_both_outputs_are_computed_for_every_split() -> None:
+    table = example_table()
+
+    metrics = evaluate_predictions(table)
+
+    assert set(metrics) == {"val", "test"}
+    test = table[(table["split"] == "test") & (table["output"] == "temperature")]
+    error = (test["prediction"] - test["target"]).abs()
+    assert metrics["test"]["mae"] == pytest.approx(error.mean())
+    assert metrics["test"]["hit_rate"] == pytest.approx((error <= 2).mean())
+    test = table[(table["split"] == "test") & (table["output"] == "wind")]
+    assert metrics["test"]["auc"] == roc_auc(test["target"], test["prediction"])
+
+
+def test_wind_threshold_comes_from_validation_windows() -> None:
+    table = example_table()
+    val = table[(table["split"] == "val") & (table["output"] == "wind")]
+
+    metrics = evaluate_predictions(table)
+
+    expected = youden_threshold(val["target"].to_numpy(), val["prediction"].to_numpy())
+    assert metrics["val"]["threshold"] == metrics["test"]["threshold"] == expected
+
+
+@pytest.mark.parametrize("name", list(MODELS))
+def test_every_kind_of_model_can_be_trained(name, small_data_dir) -> None:
+    run = config(name)
+    datasets = load_datasets(small_data_dir, run.features, run.min_hours)
+
+    result = run_single(run, datasets, seed=0)
+
+    n_outputs = 2 if run.task == "multitask" else 1
+    n_windows = len(datasets["train"]) + len(datasets["val"])
+    assert len(result.predictions) == n_outputs * n_windows
+    assert set(result.metrics) == {"train", "val"}
+    assert ("hit_rate" in result.metrics["val"]) == (run.task != "wind")
+    assert ("auc" in result.metrics["val"]) == (run.task != "temp")
+    # The stored predictions belong to the best epoch.
+    best = result.history.loc[result.info["best_epoch"]]
+    for metric in ("hit_rate", "auc"):
+        if metric in result.metrics["val"]:
+            assert result.metrics["val"][metric] == pytest.approx(best[f"val_{metric}"])
+
+
+def test_windows_without_day_x_are_left_out_only_when_it_is_used(
+    small_data_dir, monkeypatch
+) -> None:
+    from weather_mlp import experiment
+
+    daily, cities = experiment._load_tables(small_data_dir, 18)
+    daily = daily.copy()
+    daily.loc[("Beta", pd.Timestamp("2016-01-10")), "wind_speed_max"] = np.nan
+    monkeypatch.setattr(experiment, "_load_tables", lambda *_: (daily, cities))
+    load_datasets.cache_clear()
+
+    without = load_datasets(small_data_dir, FeatureConfig(), 18)["val"].windows
+    features = FeatureConfig(skipped_day=("wind_speed_max",))
+    complete = load_datasets(small_data_dir, features, 18)["val"].windows
+    load_datasets.cache_clear()
+
+    removed = without.difference(complete)
+    assert list(removed) == [("Beta", pd.Timestamp("2016-01-11"))]
+
+
+def test_results_do_not_depend_on_number_of_workers(small_data_dir, tmp_path) -> None:
+    variants = {"temp_mlp": config("temp_mlp")}
+    experiment = Experiment("e99", (0, 1), variants)
+
+    for workers in (1, 2):
+        directory = tmp_path / str(workers)
+        runs = list(run_experiment(experiment, small_data_dir, directory, workers))
+        assert [(variant, seed) for variant, seed, _ in runs] == [
+            ("temp_mlp", 0),
+            ("temp_mlp", 1),
+        ]
+
+    tables = [
+        load_predictions(run_dir(tmp_path / name, "e99", "temp_mlp", seed))
+        for seed in (0, 1)
+        for name in ("1", "2")
+    ]
+    pd.testing.assert_frame_equal(tables[0], tables[1])
+    pd.testing.assert_frame_equal(tables[2], tables[3])
+    assert not tables[0]["prediction"].equals(tables[2]["prediction"])

@@ -13,11 +13,10 @@ from torch.nn import functional
 from weather_mlp.features import Dataset
 from weather_mlp.losses import LossConfig, temperature_loss, wind_loss
 from weather_mlp.metrics import roc_auc, temperature_metrics
-from weather_mlp.models import TwoStageMLP
+from weather_mlp.models import TwoStageMLP, TwoStageMode
 
 Task = Literal["temp", "wind", "multitask", "skipped_day"]
 Monitor = Literal["loss", "metric"]
-TwoStageMode = Literal["frozen", "joint", "true_day"]
 
 # Meaning of the output columns of a model trained for the given task.
 TASK_OUTPUTS = {
@@ -37,7 +36,7 @@ class TrainingConfig:
     the temperature and the AUC for strong wind.
     """
 
-    learning_rate: float = 1e-3
+    learning_rate: float = 3e-4
     weight_decay: float = 0.0
     batch_size: int = 256
     max_epochs: int = 200

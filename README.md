@@ -110,7 +110,7 @@ train.input_matrix()  # (37237, 65)
 ## Baselines
 
 ```
-uv run python scripts/run_baselines.py
+uv run python scripts/run_baselines.py --workers 4
 ```
 
 Evaluates three reference predictors per task on the validation and test windows. The linear models are networks without hidden layers, trained with 5 seeds (the table shows the mean):
@@ -124,15 +124,7 @@ Evaluates three reference predictors per task on the validation and test windows
 | strong wind, climatology (city, month) | AUC 0.676 | AUC 0.689 |
 | strong wind, logistic regression | AUC 0.722 | AUC 0.717 |
 
-Every predictor is stored as a run in `results/e00_baselines/<predictor>/seed_<k>/`:
-
-```
-config.toml          configuration
-meta.json            seed, git commit, package versions, split dates
-metrics.json         metrics per split
-predictions.csv.gz   target and prediction of every window
-history.csv          losses and metrics after every epoch (trained models only)
-```
+Every predictor is stored as a run in `results/e00_baselines/`, in the format described in [Experiments](#experiments).
 
 ## Models
 
@@ -163,6 +155,50 @@ celsius = predict(model, datasets["val"], "temp")["temperature"]
 
 The seed of `torch.manual_seed` controls the initial weights and `seed` the order of the windows. Two runs with the same seeds on the same machine give identical results.
 
+## Experiments
+
+An experiment is a TOML file. The base configurations of both tasks are in `configs/`: two hidden layers of 64 neurons, Adam with learning rate 3e-4, 5 seeds. Other experiments list variants, each of which changes selected values of the base files:
+
+```toml
+[experiment]
+name = "losses"
+bases = ["base_temp.toml"]
+
+[[variants]]
+name = "mse"
+
+[[variants]]
+name = "huber_1"
+training = { loss = "huber", huber_delta = 1.0 }
+```
+
+Unknown keys and values that do not apply to the chosen task or model are reported before the training starts.
+
+```
+uv run python scripts/run_experiment.py --config configs/base_temp.toml configs/base_wind.toml --workers 4
+uv run python scripts/summarize_results.py base_temp e00_baselines
+uv run python scripts/make_plots.py base_temp --reference e00_baselines
+```
+
+The first command trains every variant with every seed, `--workers` sets the number of runs executed at the same time and does not change the results. The second one prints the mean and standard deviation over seeds and saves them as CSV and LaTeX tables in `docs/report/tables/`. The third one draws learning curves, a comparison of variants, ROC curves and prediction errors in `docs/report/figures/`. Only the validation split is used, the test split is left for the final evaluation.
+
+Every run is stored in `results/<experiment>/<variant>/seed_<k>/`:
+
+```
+config.toml          complete configuration
+meta.json            seed, git commit, package versions, split dates, best epoch
+metrics.json         metrics per split
+predictions.csv.gz   target and prediction of every window (without the training split)
+history.csv          losses and metrics after every epoch (trained models only)
+```
+
+Base configurations on the validation split (mean and standard deviation over 5 seeds):
+
+| Model | Temperature | Strong wind |
+| --- | --- | --- |
+| MLP, 2 x 64 neurons | 53.5 +- 0.3% hits | AUC 0.739 +- 0.001 |
+| linear or logistic regression | 52.8 +- 0.3% hits | AUC 0.722 +- 0.000 |
+
 ## Exploratory data analysis
 
 ```
@@ -185,6 +221,7 @@ latexmk -pdf outline.tex
 ```
 src/weather_mlp/   Python package
 scripts/           command line scripts
+configs/           experiment configurations
 tests/             pytest test suite
 docs/              outline and report
 notes/             project notes and plans

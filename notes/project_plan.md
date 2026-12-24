@@ -69,7 +69,7 @@ mlp-weather-forecast/
     base_temp.toml
     base_wind.toml
     experiments/
-      e01_activations.toml
+      e01_losses.toml
       ...
   src/weather_mlp/
     __init__.py
@@ -84,11 +84,12 @@ mlp-weather-forecast/
     metrics.py                  odsetek trafień, MAE, RMSE, AUC, krzywa ROC
     training.py                 pętla uczenia, early stopping, historia
     config.py                   wczytywanie i walidacja konfiguracji
-    experiment.py               uruchamianie wariantów x seedów, zapis wyników
+    experiment.py               uruchamianie wariantów x seedów
+    results.py                  zapis i odczyt wyników, średnie po seedach
     reproducibility.py          seedy, wersja programu, hash commita
   scripts/
     eda.py                      analiza eksploracyjna, wykresy do konspektu
-    run_baselines.py            predyktory odniesienia (seria E00)
+    run_baselines.py            predyktory odniesienia (seria E00), na val i test
     run_experiment.py           uruchomienie eksperymentu z pliku konfiguracyjnego
     summarize_results.py        tabele zbiorcze (średnia i odchylenie po seedach)
     make_plots.py               wykresy do raportu
@@ -113,7 +114,7 @@ data/*.csv (pomiary godzinowe, tabela [czas x miasto] dla każdej zmiennej)
   -> tensory:     X, y_temp, y_wind (oraz cele dla dnia X w wariancie z dniem pośrednim)
   -> models.py:   MLP -> predykcje
   -> metrics.py:  odsetek trafień, MAE, RMSE / AUC
-  -> experiment.py: zapis konfiguracji, historii uczenia, metryk i metadanych
+  -> results.py:  zapis konfiguracji, historii uczenia, metryk i metadanych
 ```
 
 ### 3.3. Format wyników jednego uruchomienia
@@ -122,12 +123,14 @@ data/*.csv (pomiary godzinowe, tabela [czas x miasto] dla każdej zmiennej)
 results/<eksperyment>/<wariant>/seed_<k>/
   config.toml       pełna (rozwinięta) konfiguracja
   meta.json         seed, hash commita, flaga niezacommitowanych zmian, wersje
-                    (pakiet, Python, PyTorch), daty podziału, czas uruchomienia
+                    (pakiet, Python, PyTorch), daty podziału, czas uruchomienia,
+                    najlepsza epoka, liczba parametrów, czas uczenia
   history.csv       strata i metryki (train, val) dla każdej epoki
   metrics.json      metryki końcowe najlepszego modelu, osobno dla każdego zbioru
-  predictions.csv.gz  cel i predykcja dla każdego okna (miasto, data, zbiór), do krzywych ROC,
-                    histogramów błędów i metryk per miasto lub pora roku
-  model.pt          wagi najlepszego modelu (opcjonalnie)
+  predictions.csv.gz  cel i predykcja dla każdego okna (miasto, data, zbiór, wyjście:
+                    temperature lub wind), do krzywych ROC, histogramów błędów i metryk
+                    per miasto lub pora roku; bez zbioru train
+  model.pt          wagi najlepszego modelu (opcjonalnie, na razie nie zapisujemy)
 ```
 
 ---
@@ -333,29 +336,29 @@ Branch: `feature/experiment-runner`.
 
 **`config.py`**
 
-- [ ] [W] Wczytywanie konfiguracji TOML z sekcjami:
+- [x] [W] Wczytywanie konfiguracji TOML z sekcjami:
   - `[experiment]` - nazwa, lista seedów (domyślnie 5),
   - `[data]` - zmienne wejściowe, normalizacja, kodowanie miasta, agregacja okna, `min_hours`,
   - `[target]` - zadanie (`temp`, `wind`, `multitask`), kodowanie celu,
-  - `[model]` - typ, rozmiary warstw, aktywacja, inicjalizacja,
-  - `[training]` - optymalizator, lr, momentum, batch size, liczba epok, patience, funkcja kosztu, $\delta$ Hubera, weight decay.
-- [ ] [W] Plik eksperymentu: konfiguracja bazowa + lista wariantów nadpisujących wybrane pola (`[[variants]]`).
-- [ ] [W] Walidacja konfiguracji (nieznane klucze i niedozwolone wartości kończą się czytelnym błędem).
+  - `[model]` - typ, rozmiary warstw (aktywacja i inicjalizacja dopiero z seriami E09 i E12),
+  - `[training]` - lr, batch size, liczba epok, patience, funkcja kosztu, $\delta$ Hubera, weight decay (wybór optymalizatora i momentum dopiero z serią E13).
+- [x] [W] Plik eksperymentu: konfiguracja bazowa + lista wariantów nadpisujących wybrane pola (`[[variants]]`).
+- [x] [W] Walidacja konfiguracji (nieznane klucze i niedozwolone wartości kończą się czytelnym błędem).
 
 **`reproducibility.py`**
 
-- [ ] [W] Ustawianie seedów (`random`, `numpy`, `torch`), opcjonalnie tryb deterministyczny PyTorch.
+- [x] [W] Ustawianie seedów (`random`, `numpy`, `torch`). Tryb deterministyczny PyTorch nie jest potrzebny: na CPU ten sam seed daje identyczne wyniki.
 - [x] [W] Zbieranie metadanych: hash commita, informacja o niezacommitowanych zmianach, wersja pakietu i Pythona (`run_metadata`, dodane w etapie 5).
 - [x] [W] Wersja PyTorch w metadanych (dodane w etapie 6).
 
 **`experiment.py` i skrypty**
 
-- [ ] [W] `scripts/run_experiment.py --config <plik>`: dla każdego wariantu i seeda buduje dane, uczy model, liczy metryki na val i zapisuje wyniki w formacie z sekcji 3.3.
-- [ ] [W] `scripts/summarize_results.py`: tabela zbiorcza dla eksperymentu (średnia i odchylenie standardowe po seedach dla każdej metryki), zapis CSV i tabeli LaTeX.
-- [ ] [W] `scripts/make_plots.py`: krzywe strat i metryk (średnia po seedach z pasmem odchylenia), porównanie wariantów (wykresy pudełkowe lub słupkowe z odchyleniem), krzywe ROC, wykres predykcja vs wartość prawdziwa, histogram błędów z zaznaczonym przedziałem $\pm 2$ stopnie C. Zapis do PDF w `docs/report/figures/`.
-- [ ] [W] Konfiguracje bazowe `configs/base_temp.toml` i `configs/base_wind.toml` (sekcja 6.1).
-- [ ] [W] Test end-to-end: mały eksperyment (2 warianty, 2 seedy, kilka epok) na małym fragmencie danych uruchamia się i zapisuje komplet plików.
-- [ ] [W] Pierwsze pełne uruchomienie konfiguracji bazowych i porównanie z baseline'ami (działający prototyp).
+- [x] [W] `scripts/run_experiment.py --config <plik>`: dla każdego wariantu i seeda buduje dane, uczy model, liczy metryki na val i zapisuje wyniki w formacie z sekcji 3.3.
+- [x] [W] `scripts/summarize_results.py`: tabela zbiorcza dla eksperymentu (średnia i odchylenie standardowe po seedach dla każdej metryki), zapis CSV i tabeli LaTeX.
+- [x] [W] `scripts/make_plots.py`: krzywe strat i metryk (średnia po seedach z pasmem odchylenia), porównanie wariantów (punkt dla każdego seeda, średnia i odchylenie), krzywe ROC, wykres predykcja vs wartość prawdziwa, histogram błędów z zaznaczonym przedziałem $\pm 2$ stopnie C. Zapis do PDF w `docs/report/figures/`.
+- [x] [W] Konfiguracje bazowe `configs/base_temp.toml` i `configs/base_wind.toml` (sekcja 6.1).
+- [x] [W] Test end-to-end: mały eksperyment (2 warianty, 2 seedy, kilka epok) na małym fragmencie danych uruchamia się i zapisuje komplet plików.
+- [x] [W] Pierwsze pełne uruchomienie konfiguracji bazowych i porównanie z baseline'ami (działający prototyp).
 
 ### Etap 9. Eksperymenty
 
@@ -482,7 +485,7 @@ Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfiko
 
 ## 6. Protokół eksperymentów
 
-### 6.1. Konfiguracja bazowa (propozycja, do potwierdzenia po prototypie)
+### 6.1. Konfiguracja bazowa (potwierdzona po prototypie)
 
 | Parametr | Temperatura | Wiatr |
 | --- | --- | --- |
@@ -496,7 +499,7 @@ Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfiko
 | Aktywacja | ReLU | ReLU |
 | Inicjalizacja | He | He |
 | Funkcja kosztu | MSE | BCE |
-| Optymalizator | Adam, lr = $10^{-3}$ | Adam, lr = $10^{-3}$ |
+| Optymalizator | Adam, lr = $3 \cdot 10^{-4}$ | Adam, lr = $3 \cdot 10^{-4}$ |
 | Batch size | 256 | 256 |
 | Epoki | maks. 200, early stopping, patience = 15 | maks. 200, early stopping, patience = 15 |
 | Kryterium early stopping | strata na val | strata na val |
@@ -504,7 +507,15 @@ Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfiko
 
 Kryterium early stopping: strata na val, a nie główna metryka. Gdy epokę wybieramy na jednej połowie val, a wynik mierzymy na drugiej, oba kryteria są równie dobre (53.7% i 53.6% trafień, AUC 0.734 i 0.734, 5 seedów). Wybór według metryki zawyża za to wynik na val (o ok. 0.4 pp. trafień) i nie działa w modelu multitask.
 
-Do sprawdzenia w prototypie (etap 8): odsetek trafień na val potrafi zmienić się między kolejnymi epokami o 2 - 3 pp. Jeśli rozrzut między seedami okaże się za duży, można zmniejszyć lr albo dodać harmonogram lr.
+Współczynnik uczenia: konspekt podawał $10^{-3}$ jako propozycję. W prototypie porównaliśmy trzy wartości (val, 5 seedów, średnia $\pm$ odchylenie):
+
+| lr | Trafienia [%] | AUC |
+| --- | --- | --- |
+| $10^{-3}$ | 53.7 $\pm$ 0.7 | 0.739 $\pm$ 0.003 |
+| $3 \cdot 10^{-4}$ | 53.5 $\pm$ 0.3 | 0.739 $\pm$ 0.001 |
+| $10^{-4}$ | 53.5 $\pm$ 0.4 | 0.739 $\pm$ 0.001 |
+
+Średnie różnią się mniej niż rozrzut między seedami, a przy $3 \cdot 10^{-4}$ ten rozrzut jest o połowę mniejszy niż przy $10^{-3}$, więc łatwiej wykryć małe różnice między wariantami. Zmianę względem konspektu opisujemy w raporcie. Modele liniowe z serii E00 zostają przy $10^{-3}$.
 
 ### 6.2. Zasady
 
@@ -533,7 +544,8 @@ Próg dla accuracy i F1 wyznaczamy na val (maksimum TPR - FPR). F1 interpretujem
 - [x] Wartość `min_hours` i reguły czyszczenia danych (`min_hours = 18`, reguły w `notes/eda.md`).
 - [x] Definicja doby (UTC, bez konwersji na czas lokalny).
 - [ ] Ostateczny podział train / val (proponowany: val = 12.2015 - 11.2016).
-- [ ] Liczba seedów (proponowane: 5, w E08 co najmniej 10).
+- [x] Liczba seedów (5, w E08 co najmniej 10).
+- [x] Współczynnik uczenia konfiguracji bazowej ($3 \cdot 10^{-4}$, uzasadnienie w sekcji 6.1).
 - [ ] Czy uwzględniamy opis pogody (`weather_description`) jako cechę i jak grupujemy kategorie.
 - [x] Sposób kompilacji LaTeX (lokalnie: MiKTeX + `latexmk`, `pdflatex`, `biber`; PDF commitowany do repozytorium).
 - [ ] Terminy kamieni milowych.
