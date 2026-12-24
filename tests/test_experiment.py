@@ -103,10 +103,10 @@ def test_windows_without_day_x_are_left_out_only_when_it_is_used(
 ) -> None:
     from weather_mlp import experiment
 
-    daily, cities = experiment._load_tables(small_data_dir, 18)
+    daily, cities = experiment.load_tables(small_data_dir, 18)
     daily = daily.copy()
     daily.loc[("Beta", pd.Timestamp("2016-01-10")), "wind_speed_max"] = np.nan
-    monkeypatch.setattr(experiment, "_load_tables", lambda *_: (daily, cities))
+    monkeypatch.setattr(experiment, "load_tables", lambda *_: (daily, cities))
     load_datasets.cache_clear()
 
     without = load_datasets(small_data_dir, FeatureConfig(), 18)["val"].windows

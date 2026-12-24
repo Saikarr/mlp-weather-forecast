@@ -1,15 +1,16 @@
 """Training and evaluation of the variants of an experiment."""
 
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
+from torch import nn
 
 from weather_mlp.config import Experiment, RunConfig
 from weather_mlp.daily import build_all_daily
@@ -19,7 +20,7 @@ from weather_mlp.metrics import temperature_metrics, wind_metrics, youden_thresh
 from weather_mlp.models import build_model, count_parameters
 from weather_mlp.reproducibility import run_metadata, set_seed
 from weather_mlp.results import run_dir, save_run
-from weather_mlp.training import predict, train, train_two_stage
+from weather_mlp.training import TrainingResult, predict, train, train_two_stage
 from weather_mlp.windows import build_windows
 
 EVALUATED_SPLITS = ("train", "val")
@@ -37,7 +38,8 @@ class RunResult:
 
 
 @lru_cache(maxsize=1)
-def _load_tables(data_dir: Path, min_hours: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+def load_tables(data_dir: Path, min_hours: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return the daily table and the table of cities, kept in memory."""
     return build_all_daily(data_dir, min_hours), load_cities(data_dir)
 
 
@@ -50,7 +52,7 @@ def load_datasets(
     When ``features.skipped_day`` is not empty, windows without these values are
     left out. The last results are kept in memory.
     """
-    daily, cities = _load_tables(data_dir, min_hours)
+    daily, cities = load_tables(data_dir, min_hours)
     windows = build_windows(daily, skipped_columns=features.skipped_day)
     return build_datasets(daily, windows, cities, features)[1]
 
@@ -74,11 +76,13 @@ def predictions_table(
     )
 
 
-def evaluate_predictions(table: pd.DataFrame) -> dict[str, dict[str, float]]:
+def evaluate_predictions(
+    table: pd.DataFrame, wind_threshold: float | None = None
+) -> dict[str, dict[str, float]]:
     """Compute the metrics of every split of a table of predictions.
 
-    The decision threshold for strong wind is chosen on the validation split and
-    used for all splits.
+    The same decision threshold for strong wind is used for all splits. Unless
+    it is given, it is chosen on the validation split.
     """
     metrics = {split: {} for split in table["split"].unique()}
     for output, rows in table.groupby("output", sort=False):
@@ -90,10 +94,45 @@ def evaluate_predictions(table: pd.DataFrame) -> dict[str, dict[str, float]]:
             for split, pair in parts.items():
                 metrics[split] |= temperature_metrics(*pair)
         else:
-            threshold = youden_threshold(*parts["val"])
+            threshold = wind_threshold
+            if threshold is None:
+                threshold = youden_threshold(*parts["val"])
             for split, pair in parts.items():
                 metrics[split] |= wind_metrics(*pair, threshold)
     return metrics
+
+
+def fit_model(
+    config: RunConfig,
+    train_set: Dataset,
+    val_set: Dataset | None,
+    seed: int,
+    epochs: Mapping[str, int] | None = None,
+) -> tuple[nn.Module, dict[str, TrainingResult]]:
+    """Create a network and train it.
+
+    ``seed`` controls the initial weights and the order of the training windows.
+    The result ``main`` describes the training on day ``O``, two-stage models may
+    also have ``first``. ``epochs`` limits the number of epochs of these
+    trainings. Without validation windows they last exactly that long.
+    """
+    set_seed(seed)
+    model = build_model(
+        config.model,
+        train_set.weather.shape[1:],
+        train_set.static.shape[1],
+        train_set.skipped_day.shape[1],
+    )
+    epochs = epochs or {}
+    training = config.training
+    if "main" in epochs:
+        training = replace(training, max_epochs=epochs["main"])
+    arguments = (model, config.task, train_set, val_set, training)
+    options = {"loss": config.loss, "seed": seed}
+    if config.model.type != "two_stage":
+        return model, {"main": train(*arguments, **options)}
+    options |= {"mode": config.model.mode, "first_max_epochs": epochs.get("first")}
+    return model, train_two_stage(*arguments, **options)
 
 
 def run_single(
@@ -106,26 +145,12 @@ def run_single(
 
     ``seed`` controls the initial weights and the order of the training windows.
     """
-    train_set, val_set = datasets["train"], datasets["val"]
-    set_seed(seed)
-    model = build_model(
-        config.model,
-        train_set.weather.shape[1:],
-        train_set.static.shape[1],
-        train_set.skipped_day.shape[1],
-    )
-
     start = time.perf_counter()
-    options = {"config": config.training, "loss": config.loss, "seed": seed}
-    use_true_day = config.model.mode == "true_day"
-    if config.model.type == "two_stage":
-        result = train_two_stage(
-            model, config.task, train_set, val_set, mode=config.model.mode, **options
-        )["main"]
-    else:
-        result = train(model, config.task, train_set, val_set, **options)
+    model, trainings = fit_model(config, datasets["train"], datasets["val"], seed)
+    result = trainings["main"]
     seconds = time.perf_counter() - start
 
+    use_true_day = config.model.mode == "true_day"
     predictions = pd.concat(
         predictions_table(
             datasets[split],
