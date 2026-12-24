@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from weather_mlp.metrics import (
+    calibration_table,
     metrics_by_group,
     roc_auc,
     roc_curve,
@@ -129,6 +130,21 @@ def test_f1_without_positive_examples_is_zero() -> None:
 
     assert metrics["f1"] == 0.0
     assert metrics["accuracy"] == 1.0
+
+
+def test_calibration_compares_probabilities_with_shares() -> None:
+    probabilities = np.array([0.0, 0.1, 0.62, 0.7, 0.74, 1.0])
+    labels = np.array([0, 1, 1, 0, 1, 1])
+
+    table = calibration_table(labels, probabilities, n_bins=4)
+
+    # No example has a probability between 0.25 and 0.5.
+    assert table.index.tolist() == [0, 2, 3]
+    assert table["n"].tolist() == [2, 3, 1]
+    assert table["predicted"].tolist() == pytest.approx([0.05, 2.06 / 3, 1.0])
+    assert table["observed"].tolist() == pytest.approx([0.5, 2 / 3, 1.0])
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        calibration_table(labels, 2 * probabilities)
 
 
 def test_season_of_dates() -> None:
