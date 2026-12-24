@@ -291,18 +291,18 @@ Zasady: sieć składamy samodzielnie z `nn.Linear`, przepływ sygnału w `forwar
 
 **`models.py`**
 
-- [ ] [W] `MLP`: konfigurowalna lista rozmiarów warstw ukrytych (również pusta, czyli model liniowy), aktywacja ReLU, jedno wyjście. Dla wiatru wyjście to logit (sigmoid jest stosowany w funkcji kosztu `BCEWithLogits` dla stabilności numerycznej i przy predykcji).
+- [x] [W] `MLP`: konfigurowalna lista rozmiarów warstw ukrytych (również pusta, czyli model liniowy), aktywacja ReLU, jedno wyjście. Dla wiatru wyjście to logit (sigmoid jest stosowany w funkcji kosztu `BCEWithLogits` dla stabilności numerycznej i przy predykcji).
 - [ ] [O] Wybór funkcji aktywacji w konfiguracji (tanh, sigmoid) dla opcjonalnej serii E09.
-- [ ] [W] Inicjalizacja wag He (Kaiming), biasy zerowe.
+- [x] [W] Inicjalizacja wag He (Kaiming), biasy zerowe.
 - [ ] [O] Inne inicjalizacje wybierane w konfiguracji (domyślna PyTorch, Xavier, rozkład normalny o zadanym odchyleniu) dla opcjonalnej serii E12.
-- [ ] [W] `DayBlockMLP` (uwspólnianie wag i niepełne połączenia): wspólny enkoder (mały MLP) stosowany osobno do każdego z 3 dni, sklejenie wyjść enkoderów z cechami statycznymi (miasto, data) i głowica MLP.
-- [ ] [W] `MultiTaskMLP`: wspólny tułów + dwie głowice (temperatura - wyjście liniowe, wiatr - logit). Koszt: $L = L_{temp} + \lambda \cdot L_{wind}$.
-- [ ] [W] Model dwuetapowy z dniem pośrednim: model A przewiduje cechy dnia `X` (np. średnią temperaturę, maksymalny wiatr) z dni `I`, model B dostaje dni `I` + predykcję dla `X` i przewiduje `O`. Warianty:
+- [x] [W] `DayBlockMLP` (uwspólnianie wag i niepełne połączenia): wspólny enkoder (mały MLP) stosowany osobno do każdego z 3 dni, sklejenie wyjść enkoderów z cechami statycznymi (miasto, data) i głowica MLP.
+- [x] [W] `MultiTaskMLP`: wspólny tułów + dwie głowice (temperatura - wyjście liniowe, wiatr - logit). Koszt: $L = L_{temp} + \lambda \cdot L_{wind}$.
+- [x] [W] Model dwuetapowy z dniem pośrednim: model A przewiduje cechy dnia `X` (np. średnią temperaturę, maksymalny wiatr) z dni `I`, model B dostaje dni `I` + predykcję dla `X` i przewiduje `O`. Warianty:
   - A uczony osobno, potem zamrożony, B uczony na predykcjach A (nie na prawdziwych wartościach `X`, żeby uniknąć niezgodności między uczeniem a testem),
   - A i B uczone razem (koszt na `X` i na `O`),
   - prawdziwe wartości `X` jako wejście tylko w celach diagnostycznych (górne ograniczenie, wyraźnie opisane w raporcie jako niedozwolone w docelowym rozwiązaniu).
-- [ ] [W] Funkcja licząca liczbę parametrów modelu (do porównań architektur).
-- [ ] [W] Testy: wymiary wyjść, liczba parametrów, brak niedozwolonych modułów (sprawdzenie `model.modules()`), uwspólnienie wag w `DayBlockMLP` (ten sam obiekt parametrów dla każdego dnia).
+- [x] [W] Funkcja licząca liczbę parametrów modelu (do porównań architektur).
+- [x] [W] Testy: wymiary wyjść, liczba parametrów, brak niedozwolonych modułów (sprawdzenie `model.modules()`), uwspólnienie wag w `DayBlockMLP` (ten sam obiekt parametrów dla każdego dnia).
 
 ### Etap 7. Uczenie
 
@@ -319,6 +319,7 @@ Branch: `feature/training-loop`.
 - [ ] [W] Optymalizator Adam z parametrami z konfiguracji (lr, opcjonalnie weight decay).
 - [ ] [O] SGD i SGD z momentum dla opcjonalnej serii E13.
 - [ ] [W] Zamiana tablic z `features.py` na tensory PyTorch.
+- [ ] [W] Standaryzowane wartości dnia `X` jako cel pomocniczy modelu dwuetapowego (statystyki z train).
 - [ ] [W] Pętla uczenia na mini-batchach z losowym tasowaniem kontrolowanym seedem.
 - [ ] [W] Po każdej epoce: strata train i val, główna metryka na val (odsetek trafień / AUC), zapis do historii.
 - [ ] [W] Early stopping według straty lub głównej metryki na val (`patience`), przywrócenie najlepszych wag.
@@ -345,7 +346,7 @@ Branch: `feature/experiment-runner`.
 
 - [ ] [W] Ustawianie seedów (`random`, `numpy`, `torch`), opcjonalnie tryb deterministyczny PyTorch.
 - [x] [W] Zbieranie metadanych: hash commita, informacja o niezacommitowanych zmianach, wersja pakietu i Pythona (`run_metadata`, dodane w etapie 5).
-- [ ] [W] Wersja PyTorch w metadanych.
+- [x] [W] Wersja PyTorch w metadanych (dodane w etapie 6).
 
 **`experiment.py` i skrypty**
 
@@ -380,6 +381,8 @@ Każda seria: plik `configs/experiments/eNN_<nazwa>.toml`, uruchomienie, tabela 
 | E13 | Optymalizatory: SGD, SGD z momentum, Adam, kilka wartości lr | HO4 | [O] | |
 | E14 | Ablacja cech wejściowych (np. bez wilgotności / ciśnienia / kierunku wiatru / opisu pogody) | - | [O] | |
 | E15 | Cechy z innych miast | - | [O] | |
+
+Uwaga do E05: `DayBlockMLP` z taką samą głowicą jak bazowy MLP (enkoder 16-8, głowica 64-64) ma 8553 parametry, czyli więcej niż MLP (8449), bo głowica dostaje 24 liczby zamiast 27 cech pogodowych, a sam enkoder ma 296 parametrów. H5 mówi o mniejszej liczbie parametrów, więc wariant `blocks` potrzebuje krótszego opisu dnia, np. enkodera 16-4 (7717 parametrów).
 
 Serie E00 - E08 odpowiadają hipotezom z konspektu. Serie E09 - E15 są opcjonalne (hipotezy dodatkowe z sekcji 5) i wykonujemy je tylko wtedy, gdy starczy czasu. Każdą wykonaną serię opisujemy w raporcie.
 

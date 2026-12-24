@@ -8,7 +8,7 @@ from pathlib import Path
 
 from weather_mlp.windows import SPLIT_RANGES
 
-RECORDED_PACKAGES = ("weather-mlp", "numpy", "pandas")
+RECORDED_PACKAGES = ("weather-mlp", "numpy", "pandas", "torch")
 
 
 def _git(*args: str) -> str | None:

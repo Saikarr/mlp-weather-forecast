@@ -131,6 +131,19 @@ metrics.json         metrics per split
 predictions.csv.gz   target and prediction of every window
 ```
 
+## Models
+
+`weather_mlp.models` contains four networks built from `torch.nn.Linear` layers with ReLU and He initialization:
+
+| Model | Description |
+| --- | --- |
+| `MLP` | any number of hidden layers; without them it is a linear model |
+| `DayBlockMLP` | one small encoder with shared weights reads every input day |
+| `MultiTaskMLP` | shared hidden layers with separate temperature and wind heads |
+| `TwoStageMLP` | first predicts the skipped day `X`, then uses that prediction for day `O` |
+
+All of them take the `weather` and `static` parts of a dataset. The wind output is a logit.
+
 ## Exploratory data analysis
 
 ```
