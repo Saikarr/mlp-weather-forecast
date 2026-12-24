@@ -1,0 +1,110 @@
+# Combinations of the changes that improved the temperature model separately: the
+# loss (mse or mae), the target and scales (four options), and the additional
+# training on day X (names ending with _x). The scales and targets are:
+# - global: inputs and target standardized over all cities,
+# - delta: inputs as above, target is the change since the last input day,
+# - city: inputs and target standardized per city,
+# - city_delta: inputs standardized per city, target is the change.
+# All variants use the same windows, those with a complete day X.
+
+[experiment]
+name = "e16_combinations"
+bases = ["../base_temp.toml"]
+seeds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+[target]
+skipped_day = [
+    "temp_mean",
+    "temp_min",
+    "temp_max",
+    "humidity_mean",
+    "pressure_mean",
+    "wind_speed_mean",
+    "wind_speed_max",
+    "wind_dir_sin",
+    "wind_dir_cos",
+]
+
+[[variants]]
+name = "mse_global"
+
+[[variants]]
+name = "mse_delta"
+target = { temperature = "delta" }
+
+[[variants]]
+name = "mse_city"
+data = { normalization = "standard_per_city" }
+target = { temperature = "standard_per_city" }
+
+[[variants]]
+name = "mse_city_delta"
+data = { normalization = "standard_per_city" }
+target = { temperature = "delta" }
+
+[[variants]]
+name = "mae_global"
+training = { loss = "mae" }
+
+[[variants]]
+name = "mae_delta"
+target = { temperature = "delta" }
+training = { loss = "mae" }
+
+[[variants]]
+name = "mae_city"
+data = { normalization = "standard_per_city" }
+target = { temperature = "standard_per_city" }
+training = { loss = "mae" }
+
+[[variants]]
+name = "mae_city_delta"
+data = { normalization = "standard_per_city" }
+target = { temperature = "delta" }
+training = { loss = "mae" }
+
+[[variants]]
+name = "mse_global_x"
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+
+[[variants]]
+name = "mse_delta_x"
+target = { temperature = "delta" }
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+
+[[variants]]
+name = "mse_city_x"
+data = { normalization = "standard_per_city" }
+target = { temperature = "standard_per_city" }
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+
+[[variants]]
+name = "mse_city_delta_x"
+data = { normalization = "standard_per_city" }
+target = { temperature = "delta" }
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+
+[[variants]]
+name = "mae_global_x"
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+training = { loss = "mae" }
+
+[[variants]]
+name = "mae_delta_x"
+target = { temperature = "delta" }
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+training = { loss = "mae" }
+
+[[variants]]
+name = "mae_city_x"
+data = { normalization = "standard_per_city" }
+target = { temperature = "standard_per_city" }
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+training = { loss = "mae" }
+
+[[variants]]
+name = "mae_city_delta_x"
+data = { normalization = "standard_per_city" }
+target = { temperature = "delta" }
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+training = { loss = "mae" }

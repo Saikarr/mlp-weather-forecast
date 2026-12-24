@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from weather_mlp.baselines import (
+    predict_temperature_city_regression,
     predict_temperature_climatology,
     predict_temperature_persistence,
     predict_wind_climatology,
@@ -136,6 +137,35 @@ def test_city_or_month_without_training_data_is_rejected() -> None:
         predict_wind_climatology(daily, windows_of(("Gamma", "2016-10-10")))
     with pytest.raises(ValueError, match="No training data for month"):
         predict_wind_climatology(daily, windows_of(("Alpha", "2016-03-10")))
+
+
+def test_city_regression_finds_separate_coefficients_of_cities() -> None:
+    daily = daily_table(start="2013-01-01", end="2013-12-31")
+    rng = np.random.default_rng(0)
+    daily[list(FEATURE_COLUMNS)] = rng.normal(size=(len(daily), len(FEATURE_COLUMNS)))
+    # Temperature follows the pressure from two days before, in opposite ways.
+    pressure = daily["pressure_mean"].unstack("city").shift(2)
+    expected = pd.DataFrame(
+        {"Alpha": 10 + 3 * pressure["Alpha"], "Beta": 5 - 2 * pressure["Beta"]}
+    )
+    daily[TEMPERATURE_TARGET] = expected.rename_axis(columns="city").unstack()
+    dates = pd.date_range("2013-01-10", "2013-12-31")
+    windows = pd.MultiIndex.from_product(
+        [["Alpha", "Beta"], dates], names=["city", "date"]
+    )
+    is_fit = windows.get_level_values("date") < pd.Timestamp("2013-11-01")
+    fit, new = windows[is_fit], windows[~is_fit]
+
+    predictions = predict_temperature_city_regression(daily, new, fit)
+
+    np.testing.assert_allclose(predictions, expected.unstack().loc[new], atol=1e-6)
+    # Only the fitting windows are used to find the coefficients.
+    changed = daily.copy()
+    changed.loc[("Alpha", pd.Timestamp("2013-12-31")), TEMPERATURE_TARGET] = 99.0
+    same = predict_temperature_city_regression(changed, new, fit)
+    np.testing.assert_array_equal(predictions, same)
+    with pytest.raises(ValueError, match="Cities without training data"):
+        predict_temperature_city_regression(daily, new, fit[fit.isin(["Alpha"], 0)])
 
 
 @pytest.mark.parametrize("smoothing_days", [0, 4, -1])

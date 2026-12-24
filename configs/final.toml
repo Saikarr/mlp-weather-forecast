@@ -1,0 +1,50 @@
+# Final models of both tasks and, for comparison, the base configurations. The
+# final models were chosen on the validation split among variants repeated with
+# 20 seeds: temperature in e16_combinations, strong wind in e08_skipped_day.
+# scripts/evaluate_final.py trains them and evaluates them on the test split.
+
+[experiment]
+name = "final"
+bases = ["base_temp.toml", "base_wind.toml"]
+seeds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+[[variants]]
+name = "base"
+
+[[variants]]
+name = "final"
+tasks = ["temp"]
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+training = { loss = "mae" }
+
+[variants.target]
+temperature = "delta"
+skipped_day = [
+    "temp_mean",
+    "temp_min",
+    "temp_max",
+    "humidity_mean",
+    "pressure_mean",
+    "wind_speed_mean",
+    "wind_speed_max",
+    "wind_dir_sin",
+    "wind_dir_cos",
+]
+
+[[variants]]
+name = "final"
+tasks = ["wind"]
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+
+[variants.target]
+skipped_day = [
+    "temp_mean",
+    "temp_min",
+    "temp_max",
+    "humidity_mean",
+    "pressure_mean",
+    "wind_speed_mean",
+    "wind_speed_max",
+    "wind_dir_sin",
+    "wind_dir_cos",
+]

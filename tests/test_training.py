@@ -230,6 +230,41 @@ def test_validation_windows_do_not_influence_weights() -> None:
     assert torch.equal(weights(first), weights(second))
 
 
+def test_training_without_validation_windows_has_fixed_length() -> None:
+    config = replace(FAST, max_epochs=7, patience=1)
+    model = build("mlp")
+
+    result = train(model, "temp", TRAIN, None, config)
+
+    assert result.best_epoch == len(result.history) == 7
+    assert all(column.startswith("train_") for column in result.history)
+
+
+@pytest.mark.parametrize("name", ["mlp", "two_stage"])
+def test_fixed_number_of_epochs_repeats_early_stopped_training(name) -> None:
+    config = replace(FAST, learning_rate=0.03, patience=3)
+    stopped, repeated = build(name), build(name)
+
+    if name == "mlp":
+        epochs = train(stopped, "temp", TRAIN, VAL, config).best_epoch
+        train(repeated, "temp", TRAIN, None, replace(config, max_epochs=epochs))
+    else:
+        results = train_two_stage(stopped, "temp", TRAIN, VAL, config, "frozen")
+        epochs = results["main"].best_epoch
+        train_two_stage(
+            repeated,
+            "temp",
+            TRAIN,
+            None,
+            replace(config, max_epochs=epochs),
+            "frozen",
+            first_max_epochs=results["first"].best_epoch,
+        )
+
+    assert epochs < config.max_epochs
+    assert torch.equal(weights(stopped), weights(repeated))
+
+
 def test_diverging_training_is_reported() -> None:
     config = TrainingConfig(learning_rate=1e30, max_epochs=5)
 

@@ -62,6 +62,7 @@ class TrainingResult:
 
     ``history`` has one row per epoch, numbered from 1, with the losses and
     metrics on the training and validation windows measured after that epoch.
+    Without validation windows ``best_epoch`` is the last one.
     """
 
     history: pd.DataFrame
@@ -221,7 +222,7 @@ def train(
     model: nn.Module,
     task: Task,
     train_set: Dataset,
-    val_set: Dataset,
+    val_set: Dataset | None,
     config: TrainingConfig,
     loss: LossConfig | None = None,
     seed: int = 0,
@@ -232,6 +233,9 @@ def train(
 
     ``seed`` controls the order of the training windows only. The initial
     weights are those of the given model.
+
+    Without validation windows there is no early stopping: the training always
+    lasts ``max_epochs`` epochs and the model keeps its last weights.
     """
     loss = loss or LossConfig()
     monitored = "loss"
@@ -243,7 +247,9 @@ def train(
     sign = 1.0 if monitored == "loss" else -1.0
 
     model.to(device)
-    datasets = {"train": train_set, "val": val_set}
+    datasets = {"train": train_set}
+    if val_set is not None:
+        datasets["val"] = val_set
     batches = {
         split: Batch.from_dataset(dataset, device)
         for split, dataset in datasets.items()
@@ -271,6 +277,8 @@ def train(
             values = _evaluate(model, dataset, batches[split], task, loss, use_true_day)
             row |= {f"{split}_{name}": value for name, value in values.items()}
         history.append(row)
+        if val_set is None:
+            continue
 
         value = sign * row[f"val_{monitored}"]
         if np.isnan(value):
@@ -281,7 +289,10 @@ def train(
         elif epoch - best_epoch >= config.patience:
             break
 
-    model.load_state_dict(best_weights)
+    if val_set is None:
+        best_epoch = config.max_epochs
+    else:
+        model.load_state_dict(best_weights)
     return TrainingResult(pd.DataFrame(history).set_index("epoch"), best_epoch)
 
 
@@ -289,11 +300,12 @@ def train_two_stage(
     model: TwoStageMLP,
     task: Task,
     train_set: Dataset,
-    val_set: Dataset,
+    val_set: Dataset | None,
     config: TrainingConfig,
     mode: TwoStageMode,
     loss: LossConfig | None = None,
     seed: int = 0,
+    first_max_epochs: int | None = None,
     device: torch.device | str = "cpu",
 ) -> dict[str, TrainingResult]:
     """Train a two-stage model in one of three ways.
@@ -306,7 +318,8 @@ def train_two_stage(
       training and evaluation, for diagnostics only.
 
     The result ``main`` describes the training on day ``O``. In the ``frozen``
-    mode there is also ``first``, the training of the first network.
+    mode there is also ``first``, the training of the first network, which lasts
+    at most ``first_max_epochs`` epochs (by default as many as the main one).
     """
     if mode not in get_args(TwoStageMode):
         raise ValueError(
@@ -316,7 +329,9 @@ def train_two_stage(
     data = {"train_set": train_set, "val_set": val_set, "seed": seed, "device": device}
     results = {}
     if mode == "frozen":
-        first_config = replace(config, monitor="loss")
+        first_config = replace(
+            config, monitor="loss", max_epochs=first_max_epochs or config.max_epochs
+        )
         results["first"] = train(
             model.first, "skipped_day", config=first_config, loss=loss, **data
         )

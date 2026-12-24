@@ -180,7 +180,7 @@ uv run python scripts/summarize_results.py base_temp e00_baselines
 uv run python scripts/make_plots.py base_temp --reference e00_baselines
 ```
 
-The first command trains every variant with every seed, `--workers` sets the number of runs executed at the same time and does not change the results. The second one prints the mean and standard deviation over seeds and saves them as CSV and LaTeX tables in `docs/report/tables/`. The third one draws learning curves, a comparison of variants, ROC curves and prediction errors in `docs/report/figures/`. Only the validation split is used, the test split is left for the final evaluation.
+The first command trains every variant with every seed, `--workers` sets the number of runs executed at the same time and does not change the results. The second one prints the mean and standard deviation over seeds and saves them as CSV and LaTeX tables in `docs/report/tables/`. The third one draws learning curves, a comparison of variants, ROC curves and prediction errors in `docs/report/figures/`. Only the validation split is used, the test split is left for the [final evaluation](#final-model).
 
 Every run is stored in `results/<experiment>/<variant>/seed_<k>/`:
 
@@ -202,6 +202,7 @@ The files in `configs/experiments/` compare:
 - `e06_skipped_day` - two-stage models that first predict the skipped day
 - `e07_multitask` - one network for both tasks and two separate ones
 - `e08_repeatability`, `e08_key_variants`, `e08_skipped_day` - the base configuration and the closest comparisons repeated with 20 seeds
+- `e16_combinations` - all combinations of the changes that improved the temperature model, 20 seeds
 
 Their results are described in `notes/experiments_log.md` (in Polish).
 
@@ -211,6 +212,27 @@ Base configurations on the validation split (mean and standard deviation over 5 
 | --- | --- | --- |
 | MLP, 2 x 64 neurons | 53.5 +- 0.3% hits | AUC 0.739 +- 0.001 |
 | linear or logistic regression | 52.8 +- 0.3% hits | AUC 0.722 +- 0.000 |
+
+## Final model
+
+```
+uv run python scripts/evaluate_final.py --workers 4
+uv run python scripts/summarize_results.py final --split test
+```
+
+`configs/final.toml` describes the models chosen on the validation split. Both are two-stage networks: the first network learns to predict the skipped day `X` and stays frozen, the second one uses its prediction. The temperature model is trained with the MAE loss to predict the change since the last input day.
+
+Every network is trained twice with the same seed: on the training split with early stopping, and again on the training and validation splits together for the same number of epochs. The final forecast is the average of 20 networks with different seeds. The first command trains all of them, together with the base configurations, and evaluates them on the test split (about 12 minutes with 5 workers).
+
+Results on the test split:
+
+| Model | Temperature | Strong wind |
+| --- | --- | --- |
+| final model, average of 20 networks | 57.9% hits, MAE 2.29 C | AUC 0.740 |
+| final model, single network | 56.5 +- 0.4% hits | AUC 0.732 +- 0.002 |
+| base configuration, single network | 54.6 +- 0.3% hits | AUC 0.729 +- 0.003 |
+| separate linear regression for every city | 55.2% hits | - |
+| linear or logistic regression (training split only) | 52.3 +- 0.2% hits | AUC 0.717 +- 0.000 |
 
 ## Exploratory data analysis
 
