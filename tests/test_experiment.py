@@ -45,6 +45,19 @@ def test_saved_run_can_be_read_back(tmp_path) -> None:
     assert list(loaded["target"]) == list(predictions["target"])
 
 
+def test_training_history_is_stored_when_given(tmp_path) -> None:
+    index = pd.RangeIndex(1, 4, name="epoch")
+    history = pd.DataFrame({"val_loss": [0.9, 0.5, 1 / 3]}, index=index)
+    metrics = {"val": {"hit_rate": 0.5}}
+
+    save_run(tmp_path / "a", {}, {}, metrics, example_predictions(), history)
+    save_run(tmp_path / "b", {}, {}, metrics, example_predictions())
+
+    loaded = pd.read_csv(tmp_path / "a" / "history.csv", index_col="epoch")
+    pd.testing.assert_frame_equal(loaded, history, check_index_type=False)
+    assert not (tmp_path / "b" / "history.csv").exists()
+
+
 def test_run_metadata_identifies_program_and_data_split() -> None:
     meta = run_metadata(seed=7)
 
