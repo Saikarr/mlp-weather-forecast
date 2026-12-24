@@ -175,6 +175,45 @@ def test_final_evaluation_stores_averaged_forecasts(
         )
 
 
+def test_errors_of_final_models_are_analyzed(
+    small_data_dir, tmp_path, monkeypatch
+) -> None:
+    for task in ("temp", "wind"):
+        text = BASE.replace('"base"', f'"{task}"').replace('"temp"', f'"{task}"')
+        (tmp_path / f"{task}.toml").write_text(text, encoding="utf-8")
+    config = tmp_path / "final.toml"
+    config.write_text(
+        '[experiment]\nname = "final"\nbases = ["temp.toml", "wind.toml"]\n'
+        'seeds = [0, 1]\n\n[[variants]]\nname = "final"\n',
+        encoding="utf-8",
+    )
+    results = tmp_path / "results"
+    paths = ("--data-dir", small_data_dir, "--results-dir", results)
+    run_script("evaluate_final", monkeypatch, "--config", config, *paths)
+
+    tables, figures = tmp_path / "tables", tmp_path / "figures"
+    options = ("--tables-dir", tables, "--figures-dir", figures)
+    run_script("analyze_errors", monkeypatch, *paths, *options)
+
+    assert {path.name for path in tables.iterdir()} == {
+        f"final_{name}_test.tex" for name in ("cities", "seasons", "largest_errors")
+    }
+    assert {path.name for path in figures.iterdir()} == {
+        f"final_{name}_test.pdf"
+        for name in ("cities", "difficulty", "changes", "calibration", "wind_share")
+    }
+    # All tables describe the same windows as the stored metrics.
+    run = results / "final" / "temp_final_refit_mean" / "seed_0"
+    metrics = json.loads((run / "metrics.json").read_text("utf-8"))["test"]
+    for name in ("cities", "seasons", "changes"):
+        path = results / "final" / f"errors_{name}_test.csv"
+        table = pd.read_csv(path, index_col="group")
+        average = (table["n"] * table["hit_rate"]).sum() / table["n"].sum()
+        assert average == pytest.approx(metrics["hit_rate"])
+    assert "zima" in (tables / "final_seasons_test.tex").read_text("utf-8")
+    assert "Alpha" in (tables / "final_cities_test.tex").read_text("utf-8")
+
+
 def test_invalid_configuration_stops_before_training(tmp_path, monkeypatch) -> None:
     (tmp_path / "good.toml").write_text(BASE, encoding="utf-8")
     (tmp_path / "bad.toml").write_text(BASE + "epochs = 3\n", encoding="utf-8")

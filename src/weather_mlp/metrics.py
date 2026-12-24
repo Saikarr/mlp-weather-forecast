@@ -138,6 +138,27 @@ def wind_metrics(
     return metrics
 
 
+def calibration_table(
+    labels: np.ndarray, probabilities: np.ndarray, n_bins: int = 10
+) -> pd.DataFrame:
+    """Compare predicted probabilities with observed shares of positive examples.
+
+    The examples are divided into ``n_bins`` equal intervals of the probability.
+    Every non-empty one gives a row with the number of examples ``n``, their mean
+    ``predicted`` probability and ``observed`` share. They are equal for a
+    perfectly calibrated model.
+    """
+    positive, probabilities = _check_labels(labels, probabilities)
+    if probabilities.min() < 0 or probabilities.max() > 1:
+        raise ValueError("Probabilities must be between 0 and 1")
+    intervals = np.minimum((probabilities * n_bins).astype(int), n_bins - 1)
+    examples = pd.DataFrame({"predicted": probabilities, "observed": positive})
+    groups = examples.groupby(intervals)
+    table = groups.mean()
+    table.insert(0, "n", groups.size())
+    return table.rename_axis("bin")
+
+
 # ---------------------------------------------------------------- groups
 
 

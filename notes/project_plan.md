@@ -418,10 +418,10 @@ Branch: `feature/final-model`.
 - [x] [W] Uczenie modeli końcowych dla 20 seedów, także ponownie na train + val z liczbą epok ustaloną na val. Prognozą końcową jest średnia predykcji 20 sieci.
 - [x] [W] Jednorazowa ewaluacja na zbiorze testowym: odsetek trafień, MAE, RMSE dla temperatury, AUC i krzywa ROC dla wiatru, porównanie z baseline'ami. Wynik: 57.9% trafień i AUC 0.740.
 
-Analiza błędów powstaje w osobnym PR (branch `feature/error-analysis`):
+Analiza błędów (osobny PR, branch `feature/error-analysis`), wyniki w `notes/experiments_log.md`:
 
-- [ ] [Z] Analiza błędów: per miasto, per pora roku, największe błędy.
-- [ ] [Z] Wpływ przesunięcia udziału dni z silnym wiatrem (train 37%, val 50%, test 57%) na wyniki i kalibrację.
+- [x] [Z] Analiza błędów: per miasto, per pora roku, największe błędy.
+- [x] [Z] Wpływ przesunięcia udziału dni z silnym wiatrem (train 37%, val 50%, test 57%) na wyniki i kalibrację.
 - [ ] [W] Zapis konfiguracji końcowej, seedów i hasha commita w raporcie (na razie są w `notes/experiments_log.md`).
 
 ### Etap 11. Raport końcowy

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from weather_mlp.reporting import format_number, latex_table
 from weather_mlp.results import INFO_COLUMNS, load_metrics, summarize_metrics
 
 # Task -> metric -> (column header, multiplier, decimal places).
@@ -42,11 +43,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def format_number(value: float, places: int) -> str:
-    # Adding zero turns a negative zero into a positive one.
-    return f"{round(value, places) + 0.0:.{places}f}"
-
-
 def format_value(mean: float, std: float, factor: float, places: int) -> str:
     """Return ``mean`` or, for several seeds, ``mean +- std`` in LaTeX."""
     if pd.isna(mean):
@@ -57,8 +53,8 @@ def format_value(mean: float, std: float, factor: float, places: int) -> str:
     return f"${text}$"
 
 
-def latex_table(summary: pd.DataFrame, task: str) -> str:
-    """Return a booktabs table with one row per variant evaluated on the task."""
+def task_table(summary: pd.DataFrame, task: str) -> str:
+    """Return a LaTeX table with one row per variant evaluated on the task."""
     columns = TABLE_COLUMNS[task]
     main_metric = next(iter(columns))
     summary = summary[summary[f"{main_metric}_mean"].notna()]
@@ -75,17 +71,7 @@ def latex_table(summary: pd.DataFrame, task: str) -> str:
             mean, std = values[f"{metric}_mean"], values[f"{metric}_std"]
             cells.append(format_value(mean, std, factor, places))
         rows.append(cells)
-
-    lines = [
-        rf"\begin{{tabular}}{{l{'r' * (len(header) - 1)}}}",
-        r"  \toprule",
-        f"  {' & '.join(header)} \\\\",
-        r"  \midrule",
-        *(f"  {' & '.join(cells)} \\\\" for cells in rows),
-        r"  \bottomrule",
-        r"\end{tabular}",
-    ]
-    return "\n".join(lines) + "\n"
+    return latex_table(header, rows)
 
 
 def check_versions(runs: pd.DataFrame) -> None:
@@ -118,7 +104,7 @@ def main() -> None:
 
         path = args.tables_dir / f"{name}_{task}.tex"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(latex_table(summary, task), encoding="utf-8")
+        path.write_text(task_table(summary, task), encoding="utf-8")
         print(f"Saved {path}")
 
 

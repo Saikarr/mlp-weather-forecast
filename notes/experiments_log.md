@@ -1,6 +1,6 @@
 # Dziennik eksperymentów
 
-Wyniki serii pochodzą ze zbioru walidacyjnego (12 498 okien, 12.2015 - 11.2016) i są podane jako średnia $\pm$ odchylenie standardowe z 5 seedów (0 - 4), a w E08 i E16 z 20 seedów (0 - 19). Na zbiorze testowym oceniliśmy tylko predyktory odniesienia (E00) i, jeden raz, model końcowy (ostatni wpis). Różnice mniejsze niż rozrzut między seedami uznajemy za nieistotne.
+Wyniki serii pochodzą ze zbioru walidacyjnego (12 498 okien, 12.2015 - 11.2016) i są podane jako średnia $\pm$ odchylenie standardowe z 5 seedów (0 - 4), a w E08 i E16 z 20 seedów (0 - 19). Na zbiorze testowym oceniliśmy tylko predyktory odniesienia (E00) i, jeden raz, model końcowy (wpis "Model końcowy", a po nim analiza błędów). Różnice mniejsze niż rozrzut między seedami uznajemy za nieistotne.
 
 Konfiguracja bazowa (`configs/base_temp.toml`, `configs/base_wind.toml`) jest taka sama we wszystkich seriach E00 - E08. Najlepsze warianty łączy seria E16.
 
@@ -39,7 +39,7 @@ Wnioski:
 - Dla wiatru żaden wariant nie jest wyraźnie lepszy od bazowego. Najlepsze kończą przy AUC 0.739 - 0.741.
 - Pominięcie dnia `X` kosztuje ok. 17 pp. trafień i 0.06 AUC. To wielokrotnie więcej niż jakakolwiek różnica między naszymi wariantami.
 - Regresja liniowa dopasowana osobno do każdego miasta (36 modeli, jednorazowe sprawdzenie poza seriami) daje 55.9% trafień, czyli więcej niż każda z tych zmian osobno. Pokonuje ją dopiero ich połączenie.
-- Model końcowy daje na zbiorze testowym 57.9% trafień i AUC 0.740 (ostatni wpis).
+- Model końcowy daje na zbiorze testowym 57.9% trafień i AUC 0.740 (wpis "Model końcowy").
 
 Ograniczenia: wszystkie porównania dotyczą jednego roku walidacyjnego, a odchylenie między seedami nie obejmuje tego, że inny rok mógłby dać inne różnice. Na tym samym zbiorze działa też early stopping.
 
@@ -378,3 +378,70 @@ Przedziały 95% różnic na zbiorze testowym (bootstrap po całych tygodniach, 1
 - Wiatr na teście wypada o ok. 0.01 AUC słabiej niż na val, a temperatura o ok. 0.7 pp. Przyczyny sprawdzi analiza błędów.
 
 Ograniczenia: test to jeden rok, a przedziały nie obejmują różnic między latami. Regresja liniowa i logistyczna były uczone tylko na train.
+
+---
+
+## Analiza błędów modelu końcowego
+
+- **Data:** 2026-12-24 (PR #15)
+- **Dane:** zapisane predykcje modelu końcowego (średnia z 20 sieci, faza `refit`) na zbiorze testowym, bez ponownego uczenia. Model się nie zmienił.
+- **Odtworzenie:** `uv run python scripts/analyze_errors.py`. Liczby oznaczone (*) to jednorazowe obliczenia poza skryptem.
+
+"Zmiana" to różnica temperatury między ostatnim dniem wejściowym a dniem `O`. Jej średnia wartość bezwzględna jest jednocześnie błędem MAE prognozy persistence.
+
+### Pory roku
+
+| Pora roku | Okna | Trafienia [%] | Persistence [%] | MAE | Średnia zmiana | MAE / zmiana | AUC |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| zima | 3009 | 45.1 | 39.7 | 3.12 | 3.89 | 0.80 | 0.710 |
+| wiosna | 3297 | 53.5 | 44.7 | 2.43 | 3.30 | 0.74 | 0.744 |
+| lato | 3279 | 74.3 | 65.4 | 1.44 | 1.79 | 0.80 | 0.749 |
+| jesień | 2894 | 57.7 | 50.4 | 2.23 | 2.82 | 0.79 | 0.690 |
+
+### Miasta
+
+Pełna tabela: `docs/report/tables/final_cities_test.tex`.
+
+- Najwięcej trafień jest w Nahariyyi (85.6%), Tel Awiwie (84.4%) i Jerozolimie (84.0%), a najmniej w Denver (38.7%), Filadelfii (39.4%) i Kansas City (39.5%).
+- Model jest lepszy od persistence w każdym z 36 miast, a od regresji liniowej per miasto w 30 (*).
+- AUC w pojedynczych miastach wynosi od 0.54 (Vancouver) do 0.77 (Eilat), średnio 0.66 (*).
+
+### Wielkość zmiany temperatury
+
+| Prawdziwa zmiana | Okna | Trafienia [%] | Średnia zmiana prawdziwa | Średnia zmiana przewidziana |
+| --- | --- | --- | --- | --- |
+| poniżej -10 | 250 | 6.0 | -12.5 | -5.7 |
+| -10 do -6 | 620 | 19.5 | -7.6 | -3.4 |
+| -6 do -4 | 734 | 28.5 | -4.9 | -2.1 |
+| -4 do -2 | 1396 | 51.4 | -2.9 | -1.3 |
+| -2 do 2 | 6274 | 81.1 | 0.0 | -0.1 |
+| 2 do 4 | 1637 | 50.3 | 2.9 | 0.9 |
+| 4 do 6 | 780 | 25.0 | 4.9 | 1.7 |
+| 6 do 10 | 597 | 9.5 | 7.5 | 2.4 |
+| powyżej 10 | 191 | 0.0 | 13.0 | 4.9 |
+
+### Silny wiatr
+
+| Zbiór | Uczenie | Udział prawdziwy [%] | Średnia prognoza [%] | Błąd kalibracji (*) | AUC | Średnie AUC w mieście (*) |
+| --- | --- | --- | --- | --- | --- | --- |
+| val | train | 50.1 | 48.1 | 0.023 | 0.749 | 0.690 |
+| test | train | 56.9 | 51.0 | 0.059 | 0.740 | 0.657 |
+| test | train + val | 56.9 | 51.5 | 0.054 | 0.740 | 0.661 |
+
+Błąd kalibracji to średnia różnica między przewidzianym prawdopodobieństwem a prawdziwym udziałem w 10 przedziałach, ważona liczbą okien.
+
+**Wnioski, temperatura:**
+
+- O wyniku decyduje przede wszystkim to, jak zmienna jest pogoda, a nie to, jak dobrze sieć zna dane miasto. Korelacja MAE ze średnią zmianą temperatury w miastach to 0.996 (*). W każdej porze roku i w każdym mieście błąd jest o 14 - 27% mniejszy niż błąd persistence.
+- Połowa dni jest spokojna (zmiana do 2 stopni). Wtedy model trafia w 81% przypadków, a w pozostałe dni w 35% (*).
+- Model przewiduje za małe zmiany: średnio od jednej trzeciej do prawie połowy prawdziwej. To rozsądna ostrożność, a nie błąd skali: gdy przewiduje zmianę o 1 stopień, prawdziwa wynosi średnio 1.08 stopnia (*). Po prostu z trzech dni zwykle nie widać, że nadchodzi duża zmiana.
+- Największe błędy (15 - 16 stopni) to nagłe, przeważnie zimowe ocieplenia i ochłodzenia w głębi Ameryki Północnej. Błędów powyżej 10 stopni jest 121 (1% okien), 70% z nich zimą (*).
+- Duże błędy występują tego samego dnia w wielu miastach: połowa ze 121 przypada na 12 dni (*). Błędy w Saint Louis i Indianapolis mają korelację 0.88 (*). To ten sam front, którego sieć nie widzi, bo zna tylko dane jednego miasta.
+
+**Wnioski, przesunięcie udziału silnego wiatru:**
+
+- Udział dni z silnym wiatrem wzrósł względem train w 35 z 36 miast, a dni z bardzo słabym wiatrem (maksimum poniżej 2.5 m/s) prawie zniknęły: 15% na train, 7% na val i 2% na test (*). Taki wzór wskazuje raczej na zmianę sposobu pomiaru lub źródła danych niż na zmianę pogody, ale nie możemy tego potwierdzić.
+- Model częściowo nadąża za zmianą, bo widzi wyższe prędkości w dniach wejściowych (np. Jerozolima: 19% na train, 54% na teście, prognoza 47%). Nadal jednak zaniża prawdopodobieństwo średnio o 5 pp. Zaniżony jest cały przebieg krzywej kalibracji i 32 z 36 miast (*).
+- Ponowne uczenie na train + val prawie nie poprawia kalibracji (0.059 -> 0.054).
+- Na AUC zaniżenie nie wpływa bezpośrednio, bo AUC zależy tylko od kolejności prognoz. Trafność przy progu z val też prawie nie cierpi: 67.5% wobec 68.2% przy najlepszym ze sprawdzonych progów (0.4) (*).
+- Spadek AUC z 0.749 do 0.740 ma inne źródło. Wewnątrz miast dni z silnym i słabym wiatrem trudniej na teście rozróżnić (średnie AUC 0.690 -> 0.657). Podobnie spada wynik regresji logistycznej (0.722 -> 0.717) i persistence (0.674 -> 0.654).

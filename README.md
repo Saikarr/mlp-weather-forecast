@@ -234,6 +234,17 @@ Results on the test split:
 | separate linear regression for every city | 55.2% hits | - |
 | linear or logistic regression (training split only) | 52.3 +- 0.2% hits | AUC 0.717 +- 0.000 |
 
+### Error analysis
+
+```
+uv run python scripts/analyze_errors.py
+```
+
+Uses the stored predictions of the final models on the test split. It writes tables with the results in every city and season and the largest temperature errors, and figures with the hit rate per city, the error compared with the variability of the weather, the results for small and large changes of temperature, the calibration of the strong wind probabilities and the share of strong wind in time.
+
+- The temperature error follows the variability of the weather: from 86% of hits in Nahariyya to 39% in Denver, and from 74% in summer to 45% in winter. The model is better than persistence in every city.
+- Strong wind became more frequent (37% of days in the training split, 57% in the test split). The model underestimates its probability by 5 percentage points on average.
+
 ## Exploratory data analysis
 
 ```
