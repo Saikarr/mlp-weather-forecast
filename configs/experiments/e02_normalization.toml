@@ -1,0 +1,27 @@
+# Normalization of the weather inputs. In the last variant the temperature target
+# is standardized per city as well, so that inputs and target have the same scale.
+
+[experiment]
+name = "e02_normalization"
+bases = ["../base_temp.toml", "../base_wind.toml"]
+
+[[variants]]
+name = "none"
+data = { normalization = "none" }
+
+[[variants]]
+name = "minmax"
+data = { normalization = "minmax" }
+
+[[variants]]
+name = "standard"
+
+[[variants]]
+name = "per_city"
+data = { normalization = "standard_per_city" }
+
+[[variants]]
+name = "per_city_target"
+tasks = ["temp"]
+data = { normalization = "standard_per_city" }
+target = { temperature = "standard_per_city" }

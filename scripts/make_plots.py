@@ -108,17 +108,22 @@ def panels(names: list[str], size: float) -> tuple[plt.Figure, Iterator]:
 
 
 def plot_curves(histories: dict[str, list], output: str) -> plt.Figure:
-    """Draw the loss (top) and the main metric (bottom), one column per variant."""
+    """Draw the loss (top) and the main metric (bottom), one column per variant.
+
+    Every loss has its own axis, because variants may use losses in different units.
+    """
     metric, label, factor, _ = OUTPUTS[output]
     fig, axes = plt.subplots(
         2,
         len(histories),
         figsize=(max(2.3 * len(histories), 4), 4.6),
         sharex="col",
-        sharey="row",
         squeeze=False,
         layout="constrained",
     )
+    for ax in axes[1, 1:]:
+        ax.sharey(axes[1, 0])
+        ax.tick_params(labelleft=False)
     for column, (variant, runs) in zip(axes.T, histories.items(), strict=True):
         n_epochs = min(len(run) for run in runs)
         for ax, name, scale in zip(column, ("loss", metric), (1, factor), strict=True):

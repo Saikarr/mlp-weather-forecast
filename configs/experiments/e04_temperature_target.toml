@@ -1,0 +1,17 @@
+# Encoding of the temperature target: standardized value, standardized change since
+# the last input day, value standardized per city.
+
+[experiment]
+name = "e04_temperature_target"
+bases = ["../base_temp.toml"]
+
+[[variants]]
+name = "standard"
+
+[[variants]]
+name = "delta"
+target = { temperature = "delta" }
+
+[[variants]]
+name = "per_city"
+target = { temperature = "standard_per_city" }
