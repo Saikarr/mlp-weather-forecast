@@ -6,10 +6,71 @@ return raw outputs with one row per window: an encoded temperature or, for
 strong wind, a logit. The sigmoid of a logit is the predicted probability.
 """
 
+import math
 from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal, get_args
 
 import torch
 from torch import Tensor, nn
+
+ModelType = Literal["mlp", "blocks", "multitask", "two_stage"]
+TwoStageMode = Literal["frozen", "joint", "true_day"]
+
+# Options that have to be given for a model type and are not used by the others.
+MODEL_OPTIONS = {
+    "mlp": (),
+    "blocks": ("encoder_sizes",),
+    "multitask": ("head_sizes",),
+    "two_stage": ("first_sizes", "mode"),
+}
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    """Choice of the network and of its layer sizes.
+
+    ``hidden_sizes`` are the hidden layers of ``mlp``, of the head of ``blocks``,
+    of the shared part of ``multitask`` or of the second network of ``two_stage``.
+
+    ``encoder_sizes`` are the layers of the day encoder of ``blocks``,
+    ``head_sizes`` the hidden layers of both heads of ``multitask`` and
+    ``first_sizes`` the hidden layers of the first network of ``two_stage``.
+    ``mode`` is the way of training a two-stage model.
+    """
+
+    type: ModelType = "mlp"
+    hidden_sizes: tuple[int, ...] = (64, 64)
+    encoder_sizes: tuple[int, ...] | None = None
+    head_sizes: tuple[int, ...] | None = None
+    first_sizes: tuple[int, ...] | None = None
+    mode: TwoStageMode | None = None
+
+    def __post_init__(self) -> None:
+        if self.type not in get_args(ModelType):
+            raise ValueError(
+                f"Unknown model type: {self.type!r}, "
+                f"expected one of {get_args(ModelType)}"
+            )
+        for model_type, options in MODEL_OPTIONS.items():
+            for option in options:
+                given = getattr(self, option) is not None
+                if given and model_type != self.type:
+                    raise ValueError(f"{option} does not apply to {self.type!r}")
+                if not given and model_type == self.type:
+                    raise ValueError(f"{option} is required for {self.type!r}")
+        if self.mode is not None and self.mode not in get_args(TwoStageMode):
+            raise ValueError(
+                f"Unknown mode: {self.mode!r}, expected one of {get_args(TwoStageMode)}"
+            )
+        for sizes in (
+            self.hidden_sizes,
+            self.encoder_sizes,
+            self.head_sizes,
+            self.first_sizes,
+        ):
+            if any(size <= 0 for size in sizes or ()):
+                raise ValueError(f"Layer sizes must be positive: {sizes}")
 
 
 def _linear(n_inputs: int, n_outputs: int, nonlinearity: str) -> nn.Linear:
@@ -152,6 +213,33 @@ class TwoStageMLP(nn.Module):
     def freeze_first(self) -> None:
         """Exclude the first network from further training."""
         self.first.requires_grad_(False)
+
+
+def build_model(
+    config: ModelConfig,
+    weather_shape: Sequence[int],
+    n_static: int,
+    n_skipped_day: int = 0,
+) -> nn.Module:
+    """Create the network described by ``config`` with random initial weights.
+
+    ``weather_shape`` is the shape of the weather inputs of one window: (inputs,)
+    or, for ``blocks``, (days, variables). ``n_skipped_day`` is the number of
+    values of day ``X`` predicted by a two-stage model.
+    """
+    n_inputs = math.prod(weather_shape) + n_static
+    if config.type == "mlp":
+        return MLP(n_inputs, config.hidden_sizes)
+    if config.type == "blocks":
+        n_days, n_variables = weather_shape
+        return DayBlockMLP(
+            n_days, n_variables, n_static, config.encoder_sizes, config.hidden_sizes
+        )
+    if config.type == "multitask":
+        return MultiTaskMLP(n_inputs, config.hidden_sizes, config.head_sizes)
+    if n_skipped_day == 0:
+        raise ValueError("A two-stage model needs values of day X to predict")
+    return TwoStageMLP(n_inputs, n_skipped_day, config.first_sizes, config.hidden_sizes)
 
 
 def _join(*inputs: Tensor) -> Tensor:

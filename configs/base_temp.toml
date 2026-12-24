@@ -1,0 +1,27 @@
+# Base configuration of the temperature model.
+
+[experiment]
+name = "base_temp"
+seeds = [0, 1, 2, 3, 4]
+
+[data]
+min_hours = 18
+aggregation = "flatten"
+normalization = "standard"
+city_encoding = "one_hot"
+
+[target]
+task = "temp"
+temperature = "standard"
+
+[model]
+type = "mlp"
+hidden_sizes = [64, 64]
+
+[training]
+loss = "mse"
+learning_rate = 3e-4
+batch_size = 256
+max_epochs = 200
+patience = 15
+monitor = "loss"
