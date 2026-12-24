@@ -1,0 +1,44 @@
+# Separate models for the temperature and strong wind compared with one network that
+# has two outputs. wind_weight is the weight of the wind loss in the common loss.
+
+[experiment]
+name = "e07_multitask"
+bases = ["../base_temp.toml", "../base_wind.toml"]
+
+[[variants]]
+name = "separate"
+
+[[variants]]
+name = "weight_0.03"
+tasks = ["temp"]
+target = { task = "multitask" }
+model = { type = "multitask", head_sizes = [] }
+training = { wind_weight = 0.03 }
+
+[[variants]]
+name = "weight_0.1"
+tasks = ["temp"]
+target = { task = "multitask" }
+model = { type = "multitask", head_sizes = [] }
+training = { wind_weight = 0.1 }
+
+[[variants]]
+name = "weight_0.3"
+tasks = ["temp"]
+target = { task = "multitask" }
+model = { type = "multitask", head_sizes = [] }
+training = { wind_weight = 0.3 }
+
+[[variants]]
+name = "weight_1"
+tasks = ["temp"]
+target = { task = "multitask" }
+model = { type = "multitask", head_sizes = [] }
+training = { wind_weight = 1.0 }
+
+[[variants]]
+name = "weight_3"
+tasks = ["temp"]
+target = { task = "multitask" }
+model = { type = "multitask", head_sizes = [] }
+training = { wind_weight = 3.0 }

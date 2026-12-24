@@ -1,0 +1,36 @@
+# Use of the skipped day X. The two-stage models predict all features of day X and
+# pass them to the network that predicts day O. The variant true_day gets the
+# observed values of day X instead, which is not possible in a real forecast.
+# All variants use the same windows, those with a complete day X.
+
+[experiment]
+name = "e06_skipped_day"
+bases = ["../base_temp.toml", "../base_wind.toml"]
+
+[target]
+skipped_day = [
+    "temp_mean",
+    "temp_min",
+    "temp_max",
+    "humidity_mean",
+    "pressure_mean",
+    "wind_speed_mean",
+    "wind_speed_max",
+    "wind_dir_sin",
+    "wind_dir_cos",
+]
+
+[[variants]]
+name = "direct"
+
+[[variants]]
+name = "frozen"
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+
+[[variants]]
+name = "joint"
+model = { type = "two_stage", first_sizes = [64, 64], mode = "joint" }
+
+[[variants]]
+name = "true_day"
+model = { type = "two_stage", first_sizes = [64, 64], mode = "true_day" }
