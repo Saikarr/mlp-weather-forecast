@@ -344,3 +344,46 @@ def test_transform_requires_fit(daily, windows) -> None:
 def test_invalid_config_is_rejected(options) -> None:
     with pytest.raises(ValueError):
         FeatureConfig(**options)
+
+
+def test_skipped_day_targets_are_standardized_values_of_day_x(daily, windows) -> None:
+    names = ("temp_mean", "wind_speed_max")
+    encoder, datasets = encode(daily, windows, skipped_day=names)
+    statistics = encoder.statistics()["skipped_day"]
+
+    train = datasets["train"].skipped_day
+    np.testing.assert_allclose(train.mean(axis=0), 0, atol=1e-5)
+    np.testing.assert_allclose(train.std(axis=0), 1, atol=1e-5)
+    val = datasets["val"]
+    decoded = val.skipped_day * statistics["scale"]["all"] + statistics["offset"]["all"]
+    for row in (0, len(val) - 1):
+        expected = [value(daily, val.windows[row], 1, name) for name in names]
+        np.testing.assert_allclose(decoded[row], expected, rtol=1e-4, atol=1e-4)
+
+
+def test_skipped_day_targets_do_not_change_inputs(daily, windows) -> None:
+    _, without = encode(daily, windows)
+    _, with_targets = encode(daily, windows, skipped_day=("temp_mean",))
+
+    assert without["val"].skipped_day.shape == (len(without["val"]), 0)
+    np.testing.assert_array_equal(
+        without["val"].input_matrix(), with_targets["val"].input_matrix()
+    )
+
+
+def test_skipped_day_targets_require_complete_day_x(daily, windows) -> None:
+    daily = daily.copy()
+    city, date = split_windows(windows, "val")[3]
+    daily.loc[(city, date - pd.Timedelta(days=1)), "temp_mean"] = np.nan
+    # This day is an input of other windows, so only this window is encoded.
+    selected = windows.loc[[(city, date)]]
+    selected = pd.concat([windows[windows["split"] != "val"], selected])
+
+    encode(daily, selected)
+    with pytest.raises(ValueError, match="skipped_day contains missing values"):
+        encode(daily, selected, skipped_day=("temp_mean",))
+
+
+def test_unknown_skipped_day_variable_is_rejected() -> None:
+    with pytest.raises(ValueError, match="day X"):
+        FeatureConfig(skipped_day=("temperature_tomorrow",))

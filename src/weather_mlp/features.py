@@ -13,6 +13,7 @@ import pandas as pd
 from weather_mlp.daily import FEATURE_COLUMNS, TEMPERATURE_TARGET, WIND_TARGET
 from weather_mlp.windows import (
     INPUT_LAGS,
+    SKIPPED_LAG,
     SPLIT_RANGES,
     TARGET_LAG,
     day_values,
@@ -52,6 +53,9 @@ class FeatureConfig:
     (``standard``), its standardized difference from the last input day
     (``delta``) or the temperature standardized separately for every city
     (``standard_per_city``).
+
+    ``skipped_day`` lists daily features of day ``X`` that are standardized and
+    returned as additional targets. They are never a part of the inputs.
     """
 
     variables: tuple[str, ...] = FEATURE_COLUMNS
@@ -59,6 +63,7 @@ class FeatureConfig:
     normalization: Normalization = "standard"
     city_encoding: CityEncoding = "one_hot"
     temperature_target: TemperatureEncoding = "standard"
+    skipped_day: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         choices = {
@@ -76,6 +81,8 @@ class FeatureConfig:
         unknown = [v for v in self.variables if v not in FEATURE_COLUMNS]
         if unknown or not self.variables:
             raise ValueError(f"Invalid input variables: {self.variables}")
+        if any(v not in FEATURE_COLUMNS for v in self.skipped_day):
+            raise ValueError(f"Invalid variables of day X: {self.skipped_day}")
 
 
 @dataclass(frozen=True)
@@ -140,6 +147,8 @@ class Dataset:
     """Mean temperature of day ``O`` in degrees Celsius."""
     wind: np.ndarray
     """Strong wind on day ``O``: 1 or 0."""
+    skipped_day: np.ndarray
+    """Standardized values of day ``X``: (n, variables), possibly 0 variables."""
 
     def __len__(self) -> int:
         return len(self.windows)
@@ -172,6 +181,7 @@ class FeatureEncoder:
         self._weather_scaler: Scaler | None = None
         self._coordinate_scaler: Scaler | None = None
         self._temperature_scaler: Scaler | None = None
+        self._skipped_day_scaler: Scaler | None = None
 
     def fit(self, daily: pd.DataFrame, windows: pd.MultiIndex) -> "FeatureEncoder":
         """Fit all statistics on the given (training) windows."""
@@ -200,6 +210,10 @@ class FeatureEncoder:
             self._n_groups(per_city),
             "standard",
         )
+
+        self._skipped_day_scaler = Scaler.fit(
+            self._skipped_day(daily, windows), np.zeros_like(city_ids), 1, "standard"
+        )
         return self
 
     def transform(self, daily: pd.DataFrame, windows: pd.MultiIndex) -> Dataset:
@@ -226,6 +240,9 @@ class FeatureEncoder:
         offset = reference + self._temperature_scaler.offset[groups, 0]
         scale = self._temperature_scaler.scale[groups, 0]
         wind = day_values(daily, windows, TARGET_LAG, [WIND_TARGET])[:, 0]
+        skipped_day = self._skipped_day_scaler.transform(
+            self._skipped_day(daily, windows), np.zeros_like(city_ids)
+        )
 
         dataset = Dataset(
             windows=windows,
@@ -236,8 +253,9 @@ class FeatureEncoder:
             temperature_scale=scale,
             temperature_celsius=celsius,
             wind=wind.astype(np.float32),
+            skipped_day=skipped_day.astype(np.float32),
         )
-        for name in ("weather", "static", "temperature", "wind"):
+        for name in ("weather", "static", "temperature", "wind", "skipped_day"):
             if not np.isfinite(getattr(dataset, name)).all():
                 raise ValueError(
                     f"Encoded {name} contains missing values: some windows are "
@@ -272,6 +290,10 @@ class FeatureEncoder:
         if self.config.city_encoding == "coordinates":
             result["coordinates"] = describe(
                 self._coordinate_scaler, ["latitude", "longitude"]
+            )
+        if self.config.skipped_day:
+            result["skipped_day"] = describe(
+                self._skipped_day_scaler, list(self.config.skipped_day)
             )
         return result
 
@@ -320,6 +342,9 @@ class FeatureEncoder:
         if self.config.temperature_target == "delta":
             return celsius, day_values(daily, windows, min(INPUT_LAGS), column)[:, 0]
         return celsius, np.zeros_like(celsius)
+
+    def _skipped_day(self, daily: pd.DataFrame, windows: pd.MultiIndex) -> np.ndarray:
+        return day_values(daily, windows, SKIPPED_LAG, self.config.skipped_day)
 
     def _coordinates(self, city_ids: np.ndarray) -> np.ndarray:
         return self.cities[["latitude", "longitude"]].to_numpy(dtype=float)[city_ids]
