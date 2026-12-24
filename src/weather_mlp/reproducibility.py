@@ -1,14 +1,25 @@
 """Information that identifies the program version and the environment of a run."""
 
 import platform
+import random
 import subprocess
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
+import numpy as np
+import torch
+
 from weather_mlp.windows import SPLIT_RANGES
 
 RECORDED_PACKAGES = ("weather-mlp", "numpy", "pandas", "torch")
+
+
+def set_seed(seed: int) -> None:
+    """Seed all random number generators that are not passed explicitly."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
 
 
 def _git(*args: str) -> str | None:
