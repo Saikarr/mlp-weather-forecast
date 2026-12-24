@@ -30,6 +30,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.ticker import MaxNLocator
 
 from weather_mlp.metrics import HIT_THRESHOLD_C, roc_auc, roc_curve
+from weather_mlp.reporting import save_figure, style_axes
 from weather_mlp.results import (
     HISTORY_FILE,
     find_runs,
@@ -75,22 +76,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def save(fig: plt.Figure, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # No creation date, so that rerunning the script gives identical PDF files.
-    metadata = {"CreationDate": None} if path.suffix == ".pdf" else None
-    fig.savefig(path, metadata=metadata)
-    plt.close(fig)
-    print(f"Saved {path}")
-
-
-def style(ax: plt.Axes, grid_axis: str = "both") -> None:
-    ax.grid(axis=grid_axis, color="#e4e4e4", lw=0.6)
-    ax.set_axisbelow(True)
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.tick_params(labelsize=8)
-
-
 def panels(names: list[str], size: float) -> tuple[plt.Figure, Iterator]:
     """Create one square panel per name, return the figure and (name, axes)."""
     n_columns = min(len(names), MAX_COLUMNS)
@@ -108,7 +93,7 @@ def panels(names: list[str], size: float) -> tuple[plt.Figure, Iterator]:
         ax.set_visible(False)
     for ax, name in zip(axes.flat, names, strict=False):
         ax.set_title(name, fontsize=9)
-        style(ax)
+        style_axes(ax)
     return fig, zip(names, axes.flat, strict=False)
 
 
@@ -133,7 +118,7 @@ def plot_curves(histories: dict[str, list], output: str) -> plt.Figure:
     for column, (variant, runs) in zip(axes.T, histories.items(), strict=True):
         n_epochs = min(len(run) for run in runs)
         for ax, name, scale in zip(column, ("loss", metric), (1, factor), strict=True):
-            style(ax)
+            style_axes(ax)
             for split, color in SPLIT_COLORS.items():
                 if f"{split}_{name}" not in runs[0]:
                     continue
@@ -165,7 +150,7 @@ def plot_comparison(
     fig, ax = plt.subplots(
         figsize=(6.5, 0.45 * len(variants) + 1.3), layout="constrained"
     )
-    style(ax, grid_axis="x")
+    style_axes(ax, grid_axis="x")
     for row, variant in enumerate(variants):
         seeds = values.xs(variant, level="variant").to_numpy()
         ax.scatter(
@@ -261,7 +246,7 @@ def plot_roc(
         curves_to_draw.append((REFERENCE_COLOR, *reference))
     grid = np.linspace(0, 1, 201)
     fig, ax = plt.subplots(figsize=(4.8, 4.6), layout="constrained")
-    style(ax)
+    style_axes(ax)
     ax.plot([0, 1], [0, 1], color=REFERENCE_COLOR, ls="--", lw=1)
     for color, variant, tables in curves_to_draw:
         curves, areas = [], []
@@ -363,7 +348,7 @@ def main() -> None:
         suffix = "" if args.split == "val" else f"_{args.split}"
         for name, fig in figures.items():
             path = args.figures_dir / f"{args.experiment}_{name}{suffix}.pdf"
-            save(fig, path)
+            save_figure(fig, path)
 
 
 if __name__ == "__main__":
