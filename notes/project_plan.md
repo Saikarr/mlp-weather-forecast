@@ -97,7 +97,7 @@ mlp-weather-forecast/
   results/                      surowe wyniki uruchomień (w .gitignore)
   docs/
     outline/                    konspekt (LaTeX)
-    report/                     raport końcowy (LaTeX, figures/, references.bib)
+    report/                     raport końcowy (LaTeX, figures/, tables/, references.bib)
 ```
 
 Struktura może się zmieniać w trakcie implementacji, ale każda istotna zmiana powinna zostać uzgodniona i naniesiona w tym pliku.
@@ -369,7 +369,7 @@ Każda seria: plik `configs/experiments/eNN_<nazwa>.toml`, uruchomienie, tabela 
 | Seria | Opis i warianty | Hipoteza | Priorytet | Wyniki częściowe |
 | --- | --- | --- | --- | --- |
 | E00 | Baseline'y (persistence, klimatologia, model liniowy / logistyczny) | punkt odniesienia | [W] | tak |
-| E01 | Funkcje kosztu (temperatura): MSE, MAE, Huber dla kilku wartości $\delta$ | H4 | [W] | tak |
+| E01 | Funkcje kosztu (temperatura): MSE, MAE, Huber dla $\delta$ = 0.5, 1, 2, 4 i 8 stopni C | H4 | [W] | tak |
 | E02 | Normalizacja wejść: brak, min-max, standaryzacja globalna, standaryzacja per miasto, standaryzacja per miasto razem z celem temperatury per miasto | H1 | [W] | tak |
 | E03 | Kodowanie miasta: brak, one-hot, współrzędne geograficzne | H2 | [W] | |
 | E04 | Kodowanie celu temperatury: wartość bezwzględna, delta, standaryzacja per miasto; dla wiatru [O]: klasyfikacja vs regresja prędkości | H3 | [W] | tak |
@@ -389,11 +389,11 @@ Uwaga do E05: `DayBlockMLP` z taką samą głowicą jak bazowy MLP (enkoder 16-8
 
 Serie E00 - E08 odpowiadają hipotezom z konspektu. Serie E09 - E15 są opcjonalne (hipotezy dodatkowe z sekcji 5) i wykonujemy je tylko wtedy, gdy starczy czasu. Każdą wykonaną serię opisujemy w raporcie.
 
-- [ ] E00
-- [ ] E01
-- [ ] E02
+- [x] E00
+- [x] E01
+- [x] E02
 - [ ] E03
-- [ ] E04
+- [x] E04
 - [ ] E05
 - [ ] E06
 - [ ] E07
@@ -405,13 +405,13 @@ Serie E00 - E08 odpowiadają hipotezom z konspektu. Serie E09 - E15 są opcjonal
 - [ ] E13
 - [ ] E14
 - [ ] E15
-- [ ] [W] Wyniki częściowe (kamień milowy 3): krótkie podsumowanie serii E00, E01, E02, E04 (tabele, wykresy, wstępne wnioski).
+- [x] [W] Wyniki częściowe (kamień milowy 3): krótkie podsumowanie serii E00, E01, E02, E04 (tabele, wykresy, wstępne wnioski). Podsumowanie jest na początku `notes/experiments_log.md`.
 
 ### Etap 10. Model końcowy i ewaluacja na zbiorze testowym
 
 Branch: `feature/final-model`.
 
-- [ ] [W] Złożenie konfiguracji końcowej z najlepszych wariantów (wybór wyłącznie na podstawie wyników na val).
+- [ ] [W] Złożenie konfiguracji końcowej z najlepszych wariantów (wybór wyłącznie na podstawie wyników na val). Do sprawdzenia, czy sumują się zyski z E01 (MAE lub Huber), E02 (wejścia i cel per miasto) i E04 (cel jako zmiana).
 - [ ] [W] Uczenie modeli końcowych dla wielu seedów. Opcjonalnie ponowne uczenie na train + val z liczbą epok ustaloną na val.
 - [ ] [W] Jednorazowa ewaluacja na zbiorze testowym: odsetek trafień, MAE, RMSE dla temperatury, AUC i krzywa ROC dla wiatru, porównanie z baseline'ami.
 - [ ] [Z] Analiza błędów: per miasto, per pora roku, największe błędy.
@@ -519,7 +519,7 @@ Współczynnik uczenia: konspekt podawał $10^{-3}$ jako propozycję. W prototyp
 
 ### 6.2. Zasady
 
-- **Jeden czynnik naraz:** każda seria zmienia jeden aspekt konfiguracji bazowej. Wyjątek: jeden wariant E02 (tylko temperatura) standaryzuje per miasto jednocześnie wejścia i cel, bo przy celu globalnym niedopasowanie skal mogłoby zafałszować ocenę H1. Porównujemy go z wariantem E04 z celem per miasto i wejściami standaryzowanymi globalnie, więc różnią się tylko normalizacją wejść. Jeśli po serii zmieniamy konfigurację bazową na zwycięski wariant, odnotowujemy to w dzienniku eksperymentów i w raporcie.
+- **Jeden czynnik naraz:** każda seria zmienia jeden aspekt konfiguracji bazowej. Wyjątek: jeden wariant E02 (tylko temperatura) standaryzuje per miasto jednocześnie wejścia i cel, bo przy celu globalnym niedopasowanie skal mogłoby zafałszować ocenę H1. Porównujemy go z wariantem E04 z celem per miasto i wejściami standaryzowanymi globalnie, więc różnią się tylko normalizacją wejść. Konfiguracja bazowa pozostaje taka sama we wszystkich seriach, a połączenie najlepszych wariantów sprawdzamy dopiero w etapie 10.
 - **Wiele seedów:** każdy wariant uruchamiamy dla co najmniej 5 seedów (losowa inicjalizacja wag i kolejność mini-batchy). Raportujemy średnią i odchylenie standardowe. Różnice mniejsze niż rozrzut między seedami traktujemy jako nieistotne.
 - **Wybór na val, ocena na test:** wszystkie decyzje (warianty, hiperparametry, early stopping) podejmujemy na zbiorze walidacyjnym. Zbiór testowy służy tylko do końcowej ewaluacji w etapie 10.
 - **Brak przecieków:** statystyki kodowania tylko z train, okna nie przekraczają granic zbiorów, dzień `X` nigdy nie jest wejściem (poza wyraźnie oznaczonym wariantem diagnostycznym w E06).

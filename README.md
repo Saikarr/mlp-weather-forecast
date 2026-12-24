@@ -192,6 +192,8 @@ predictions.csv.gz   target and prediction of every window (without the training
 history.csv          losses and metrics after every epoch (trained models only)
 ```
 
+The files in `configs/experiments/` compare loss functions (`e01_losses`), normalizations of the inputs (`e02_normalization`) and encodings of the temperature target (`e04_temperature_target`). Their results are described in `notes/experiments_log.md` (in Polish).
+
 Base configurations on the validation split (mean and standard deviation over 5 seeds):
 
 | Model | Temperature | Strong wind |
@@ -223,7 +225,7 @@ src/weather_mlp/   Python package
 scripts/           command line scripts
 configs/           experiment configurations
 tests/             pytest test suite
-docs/              outline and report
+docs/              outline, tables and figures of the report
 notes/             project notes and plans
 data/              dataset (not tracked)
 results/           outputs of runs (not tracked)
