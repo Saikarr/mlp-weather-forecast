@@ -113,22 +113,25 @@ train.input_matrix()  # (37237, 65)
 uv run python scripts/run_baselines.py
 ```
 
-Evaluates two reference predictors per task on the validation and test windows:
+Evaluates three reference predictors per task on the validation and test windows. The linear models are networks without hidden layers, trained with 5 seeds (the table shows the mean):
 
 | Predictor | Validation | Test |
 | --- | --- | --- |
 | temperature, persistence (last input day) | 50.7% hits | 50.3% hits |
 | temperature, climatology (city, day of year) | 42.3% hits | 44.9% hits |
+| temperature, linear regression | 52.8% hits | 52.3% hits |
 | strong wind, persistence (maximum speed of the input days) | AUC 0.674 | AUC 0.654 |
 | strong wind, climatology (city, month) | AUC 0.676 | AUC 0.689 |
+| strong wind, logistic regression | AUC 0.722 | AUC 0.717 |
 
-Every predictor is stored as a run in `results/e00_baselines/<predictor>/seed_0/`:
+Every predictor is stored as a run in `results/e00_baselines/<predictor>/seed_<k>/`:
 
 ```
 config.toml          configuration
 meta.json            seed, git commit, package versions, split dates
 metrics.json         metrics per split
 predictions.csv.gz   target and prediction of every window
+history.csv          losses and metrics after every epoch (trained models only)
 ```
 
 ## Models
@@ -143,6 +146,22 @@ predictions.csv.gz   target and prediction of every window
 | `TwoStageMLP` | first predicts the skipped day `X`, then uses that prediction for day `O` |
 
 All of them take the `weather` and `static` parts of a dataset. The wind output is a logit.
+
+## Training
+
+`weather_mlp.training` trains any of the models with Adam on shuffled mini-batches. The loss is MSE, MAE or Huber for the temperature and binary cross-entropy for strong wind (`weather_mlp.losses`). After every epoch the losses and metrics are measured on the training and validation windows. Training stops when the validation loss has not improved for 15 epochs, and the best weights are restored.
+
+```python
+_, datasets = build_datasets(daily, windows, cities, FeatureConfig())
+torch.manual_seed(0)
+model = MLP(65, [64, 64])
+result = train(
+    model, "temp", datasets["train"], datasets["val"], TrainingConfig(), seed=0
+)
+celsius = predict(model, datasets["val"], "temp")["temperature"]
+```
+
+The seed of `torch.manual_seed` controls the initial weights and `seed` the order of the windows. Two runs with the same seeds on the same machine give identical results.
 
 ## Exploratory data analysis
 

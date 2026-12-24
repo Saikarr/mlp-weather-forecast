@@ -280,7 +280,7 @@ Branch: `feature/metrics-and-baselines`. Zależności: `tomli-w` (zapis konfigur
 - [x] [W] Temperatura - klimatologia: średnia temperatura dla (miasto, dzień roku) z train, wygładzona.
 - [x] [W] Wiatr - persistence: score = maksymalna prędkość wiatru w dniach `I`.
 - [x] [W] Wiatr - klimatologia: częstość silnego wiatru dla (miasto, miesiąc) z train.
-- [ ] [Z] Model liniowy i regresja logistyczna (MLP bez warstw ukrytych, uczony tym samym pipeline'em w etapie 7).
+- [x] [Z] Model liniowy i regresja logistyczna (MLP bez warstw ukrytych, uczony tym samym pipeline'em, dodane w etapie 7).
 - [x] [W] Skrypt lub funkcja licząca baseline'y na val i test i zapisująca wyniki w tym samym formacie co eksperymenty.
 
 ### Etap 6. Modele
@@ -310,22 +310,22 @@ Branch: `feature/training-loop`.
 
 **`losses.py`**
 
-- [ ] [W] Regresja: MSE, MAE, Huber (parametr $\delta$ podawany w stopniach C i przeliczany na jednostki znormalizowanego celu).
-- [ ] [W] Klasyfikacja: BCE (z logitów).
+- [x] [W] Regresja: MSE, MAE, Huber (parametr $\delta$ podawany w stopniach C i przeliczany na jednostki znormalizowanego celu).
+- [x] [W] Klasyfikacja: BCE (z logitów).
 - [ ] [O] BCE z wagą klasy pozytywnej (`pos_weight`).
 
 **`training.py`**
 
-- [ ] [W] Optymalizator Adam z parametrami z konfiguracji (lr, opcjonalnie weight decay).
+- [x] [W] Optymalizator Adam z parametrami z konfiguracji (lr, opcjonalnie weight decay).
 - [ ] [O] SGD i SGD z momentum dla opcjonalnej serii E13.
-- [ ] [W] Zamiana tablic z `features.py` na tensory PyTorch.
-- [ ] [W] Standaryzowane wartości dnia `X` jako cel pomocniczy modelu dwuetapowego (statystyki z train).
-- [ ] [W] Pętla uczenia na mini-batchach z losowym tasowaniem kontrolowanym seedem.
-- [ ] [W] Po każdej epoce: strata train i val, główna metryka na val (odsetek trafień / AUC), zapis do historii.
-- [ ] [W] Early stopping według straty lub głównej metryki na val (`patience`), przywrócenie najlepszych wag.
+- [x] [W] Zamiana tablic z `features.py` na tensory PyTorch.
+- [x] [W] Standaryzowane wartości dnia `X` jako cel pomocniczy modelu dwuetapowego (statystyki z train). Opcja `skipped_day` w `features.py`. W serii E06 wszystkie warianty używają okien z kompletnym dniem `X` (`build_windows(skipped_columns=...)`), czyli o 117 / 14 / 21 mniej (train / val / test).
+- [x] [W] Pętla uczenia na mini-batchach z losowym tasowaniem kontrolowanym seedem.
+- [x] [W] Po każdej epoce: strata train i val, główna metryka na val (odsetek trafień / AUC), zapis do historii.
+- [x] [W] Early stopping według straty lub głównej metryki na val (`patience`), przywrócenie najlepszych wag. Domyślnie strata (decyzja w sekcji 6.1).
 - [ ] [O] Harmonogram współczynnika uczenia (np. zmniejszanie przy braku poprawy).
-- [ ] [W] Uczenie na CPU domyślnie, GPU opcjonalnie (dane są małe).
-- [ ] [W] Test: na małym syntetycznym zbiorze strata spada, a dwa uruchomienia z tym samym seedem dają identyczny wynik.
+- [x] [W] Uczenie na CPU domyślnie, GPU opcjonalnie (dane są małe). Parametr `device`, sprawdzony tylko na CPU.
+- [x] [W] Test: na małym syntetycznym zbiorze strata spada, a dwa uruchomienia z tym samym seedem dają identyczny wynik.
 
 ### Etap 8. Infrastruktura eksperymentów (kamień milowy 2: prototyp)
 
@@ -499,7 +499,12 @@ Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfiko
 | Optymalizator | Adam, lr = $10^{-3}$ | Adam, lr = $10^{-3}$ |
 | Batch size | 256 | 256 |
 | Epoki | maks. 200, early stopping, patience = 15 | maks. 200, early stopping, patience = 15 |
+| Kryterium early stopping | strata na val | strata na val |
 | Seedy | 5 | 5 |
+
+Kryterium early stopping: strata na val, a nie główna metryka. Gdy epokę wybieramy na jednej połowie val, a wynik mierzymy na drugiej, oba kryteria są równie dobre (53.7% i 53.6% trafień, AUC 0.734 i 0.734, 5 seedów). Wybór według metryki zawyża za to wynik na val (o ok. 0.4 pp. trafień) i nie działa w modelu multitask.
+
+Do sprawdzenia w prototypie (etap 8): odsetek trafień na val potrafi zmienić się między kolejnymi epokami o 2 - 3 pp. Jeśli rozrzut między seedami okaże się za duży, można zmniejszyć lr albo dodać harmonogram lr.
 
 ### 6.2. Zasady
 
