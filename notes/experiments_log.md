@@ -37,7 +37,7 @@ Ograniczenia: wszystkie porównania dotyczą jednego roku walidacyjnego, a odchy
 
 ## E00. Predyktory odniesienia
 
-- **Data:** 2026-12-24, **commit:** `704051b`
+- **Data:** 2026-12-24, **commit:** `704051b` (PR #12)
 - **Hipoteza:** brak, punkt odniesienia.
 - **Konfiguracja:** persistence, klimatologia oraz modele liniowe, czyli sieci bez warstw ukrytych (Adam, lr = $10^{-3}$, 5 seedów).
 
@@ -53,7 +53,7 @@ Ograniczenia: wszystkie porównania dotyczą jednego roku walidacyjnego, a odchy
 
 ## E01. Funkcja kosztu dla temperatury
 
-- **Data:** 2026-12-24, **commit:** `704051b`
+- **Data:** 2026-12-24, **commit:** `704051b` (PR #12)
 - **Hipoteza:** H4, MAE i Huber dają więcej trafień niż MSE, kosztem nieco wyższego RMSE.
 - **Konfiguracja:** `configs/experiments/e01_losses.toml`, zmienia się tylko funkcja kosztu. Próg $\delta$ w stopniach C.
 
@@ -77,7 +77,7 @@ Ograniczenia: wszystkie porównania dotyczą jednego roku walidacyjnego, a odchy
 
 ## E02. Normalizacja wejść
 
-- **Data:** 2026-12-24, **commit:** `704051b`
+- **Data:** 2026-12-24, **commit:** `704051b` (PR #12)
 - **Hipoteza:** H1, standaryzacja per miasto daje więcej trafień niż globalna.
 - **Konfiguracja:** `configs/experiments/e02_normalization.toml`. Zmienia się tylko normalizacja wejść, a w ostatnim wariancie dodatkowo cel temperatury jest standaryzowany per miasto.
 
@@ -107,7 +107,7 @@ Porównanie dla celu per miasto (różni się tylko normalizacja wejść):
 
 ## E04. Kodowanie celu temperatury
 
-- **Data:** 2026-12-24, **commit:** `704051b`
+- **Data:** 2026-12-24, **commit:** `704051b` (PR #12)
 - **Hipoteza:** H3, przewidywanie zmiany względem ostatniego dnia wejściowego daje więcej trafień niż przewidywanie wartości bezwzględnej.
 - **Konfiguracja:** `configs/experiments/e04_temperature_target.toml`, zmienia się tylko kodowanie celu.
 
