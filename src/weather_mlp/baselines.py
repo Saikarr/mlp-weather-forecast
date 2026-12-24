@@ -2,14 +2,16 @@
 
 Persistence assumes that the weather stays as it was on the input days.
 Climatology predicts what is typical for a city and a time of the year, based
-on the training split only.
+on the training split only. The city regression is a separate linear regression
+for every city.
 """
 
 import numpy as np
 import pandas as pd
 
-from weather_mlp.daily import TEMPERATURE_TARGET, WIND_TARGET
-from weather_mlp.windows import INPUT_LAGS, day_values, split_labels
+from weather_mlp.daily import FEATURE_COLUMNS, TEMPERATURE_TARGET, WIND_TARGET
+from weather_mlp.features import encode_day_of_year
+from weather_mlp.windows import INPUT_LAGS, TARGET_LAG, day_values, split_labels
 
 DAYS_IN_CLIMATOLOGY = 365
 SMOOTHING_DAYS = 31
@@ -101,3 +103,35 @@ def predict_wind_climatology(daily: pd.DataFrame, windows: pd.MultiIndex) -> np.
         windows.get_level_values("date").month.to_numpy(),
         windows.get_level_values("city"),
     )
+
+
+def predict_temperature_city_regression(
+    daily: pd.DataFrame, windows: pd.MultiIndex, fit_windows: pd.MultiIndex
+) -> np.ndarray:
+    """Predict the temperature with a linear regression fitted for every city.
+
+    The inputs are all features of the three input days and the day of year. The
+    coefficients are found by least squares on ``fit_windows``.
+    """
+
+    def inputs(rows: pd.MultiIndex) -> np.ndarray:
+        days = [day_values(daily, rows, lag, FEATURE_COLUMNS) for lag in INPUT_LAGS]
+        return np.concatenate([*days, encode_day_of_year(rows)], axis=1)
+
+    predictions = np.empty(len(windows))
+    cities = windows.get_level_values("city")
+    for city in cities.unique():
+        fit_rows = fit_windows[fit_windows.get_level_values("city") == city]
+        if len(fit_rows) == 0:
+            raise ValueError(f"Cities without training data: {[city]}")
+        fit_inputs = inputs(fit_rows)
+        target = day_values(daily, fit_rows, TARGET_LAG, [TEMPERATURE_TARGET])[:, 0]
+        # Centering replaces the constant term and keeps the problem well scaled.
+        center = fit_inputs.mean(axis=0)
+        coefficients = np.linalg.lstsq(
+            fit_inputs - center, target - target.mean(), rcond=None
+        )[0]
+        selected = (cities == city).nonzero()[0]
+        shifted = inputs(windows[selected]) - center
+        predictions[selected] = target.mean() + shifted @ coefficients
+    return predictions
