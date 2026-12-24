@@ -1,0 +1,49 @@
+# Variants of the temperature model from the other experiments, repeated with more
+# seeds, because some of their differences are close to the spread over 5 seeds.
+
+[experiment]
+name = "e08_key_variants"
+bases = ["../base_temp.toml"]
+seeds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+[[variants]]
+name = "base"
+
+[[variants]]
+name = "mae"
+training = { loss = "mae" }
+
+[[variants]]
+name = "delta"
+target = { temperature = "delta" }
+
+[[variants]]
+name = "inputs_per_city"
+data = { normalization = "standard_per_city" }
+
+[[variants]]
+name = "target_per_city"
+target = { temperature = "standard_per_city" }
+
+[[variants]]
+name = "both_per_city"
+data = { normalization = "standard_per_city" }
+target = { temperature = "standard_per_city" }
+
+[[variants]]
+name = "coordinates"
+data = { city_encoding = "coordinates" }
+
+[[variants]]
+name = "mean_trend"
+data = { aggregation = "mean_trend" }
+
+[[variants]]
+name = "blocks_16_4"
+data = { aggregation = "blocks" }
+model = { type = "blocks", encoder_sizes = [16, 4] }
+
+[[variants]]
+name = "blocks_16_8"
+data = { aggregation = "blocks" }
+model = { type = "blocks", encoder_sizes = [16, 8] }

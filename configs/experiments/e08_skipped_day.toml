@@ -1,0 +1,37 @@
+# Two-stage models repeated with more seeds. The variant no_day_x is a control: the
+# same network as joint, but trained without the loss on day X, so that a gain from
+# the additional target can be told from a gain from the larger network.
+
+[experiment]
+name = "e08_skipped_day"
+bases = ["../base_temp.toml", "../base_wind.toml"]
+seeds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+[target]
+skipped_day = [
+    "temp_mean",
+    "temp_min",
+    "temp_max",
+    "humidity_mean",
+    "pressure_mean",
+    "wind_speed_mean",
+    "wind_speed_max",
+    "wind_dir_sin",
+    "wind_dir_cos",
+]
+
+[[variants]]
+name = "direct"
+
+[[variants]]
+name = "no_day_x"
+model = { type = "two_stage", first_sizes = [64, 64], mode = "joint" }
+training = { skipped_day_weight = 0.0 }
+
+[[variants]]
+name = "frozen"
+model = { type = "two_stage", first_sizes = [64, 64], mode = "frozen" }
+
+[[variants]]
+name = "joint"
+model = { type = "two_stage", first_sizes = [64, 64], mode = "joint" }
