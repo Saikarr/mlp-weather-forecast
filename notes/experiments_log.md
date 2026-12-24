@@ -1,8 +1,8 @@
 # Dziennik eksperymentów
 
-Wszystkie wyniki pochodzą ze zbioru walidacyjnego (12 498 okien, 12.2015 - 11.2016) i są podane jako średnia $\pm$ odchylenie standardowe z 5 seedów (0 - 4), a w E08 z 20 seedów (0 - 19). Zbiór testowy oceniamy tylko dla predyktorów odniesienia (E00). Różnice mniejsze niż rozrzut między seedami uznajemy za nieistotne.
+Wyniki serii pochodzą ze zbioru walidacyjnego (12 498 okien, 12.2015 - 11.2016) i są podane jako średnia $\pm$ odchylenie standardowe z 5 seedów (0 - 4), a w E08 i E16 z 20 seedów (0 - 19). Na zbiorze testowym oceniliśmy tylko predyktory odniesienia (E00) i, jeden raz, model końcowy (ostatni wpis). Różnice mniejsze niż rozrzut między seedami uznajemy za nieistotne.
 
-Konfiguracja bazowa (`configs/base_temp.toml`, `configs/base_wind.toml`) jest taka sama we wszystkich seriach. Najlepsze warianty połączymy dopiero przy modelu końcowym.
+Konfiguracja bazowa (`configs/base_temp.toml`, `configs/base_wind.toml`) jest taka sama we wszystkich seriach E00 - E08. Najlepsze warianty łączy seria E16.
 
 Odtworzenie wyników serii:
 
@@ -35,10 +35,11 @@ Różnice trafień dla H1 - H7 pochodzą z porównań na 20 seedach (E08), a tam
 Wnioski:
 
 - Sieć bazowa pokonuje predyktory odniesienia: 53.5% trafień wobec 52.8% regresji liniowej i AUC 0.739 wobec 0.722 regresji logistycznej.
-- Dla temperatury zysk dają: funkcja kosztu (MAE), cel jako zmiana, wejścia i cel per miasto (po 1.0 - 1.3 pp.) oraz dodatkowe uczenie na dniu `X` (0.6 pp.). Nie wiemy jeszcze, czy te zyski się sumują. Sprawdzimy to przy modelu końcowym.
+- Dla temperatury zysk dają: funkcja kosztu (MAE), cel jako zmiana, wejścia i cel per miasto (po 1.0 - 1.3 pp.) oraz dodatkowe uczenie na dniu `X` (0.6 pp.). Zyski z MAE, celu jako zmiana i dnia `X` prawie w całości się sumują, a skale per miasto nic do nich nie dodają (E16).
 - Dla wiatru żaden wariant nie jest wyraźnie lepszy od bazowego. Najlepsze kończą przy AUC 0.739 - 0.741.
 - Pominięcie dnia `X` kosztuje ok. 17 pp. trafień i 0.06 AUC. To wielokrotnie więcej niż jakakolwiek różnica między naszymi wariantami.
-- Regresja liniowa dopasowana osobno do każdego miasta (36 modeli, jednorazowe sprawdzenie poza seriami) daje 55.9% trafień, czyli wciąż więcej niż każdy z tych wariantów.
+- Regresja liniowa dopasowana osobno do każdego miasta (36 modeli, jednorazowe sprawdzenie poza seriami) daje 55.9% trafień, czyli więcej niż każda z tych zmian osobno. Pokonuje ją dopiero ich połączenie.
+- Model końcowy daje na zbiorze testowym 57.9% trafień i AUC 0.740 (ostatni wpis).
 
 Ograniczenia: wszystkie porównania dotyczą jednego roku walidacyjnego, a odchylenie między seedami nie obejmuje tego, że inny rok mógłby dać inne różnice. Na tym samym zbiorze działa też early stopping.
 
@@ -281,3 +282,99 @@ Sieć kontrolna ma taką samą budowę i uczy się tak samo jak w wariancie łą
 - Pięć seedów to za mało dla małych różnic. Pierwsze 5 seedów bazy dawało odchylenie 0.33 pp. zamiast 0.58 pp. Różnica dwóch średnich z 5 seedów ma błąd standardowy ok. 0.37 pp., więc pewne są dopiero różnice od ok. 0.7 pp. Przykład: średnia i trend wypadła na 5 seedach o 0.2 pp. lepiej od bazy, a na 20 o 0.3 pp. gorzej.
 - Oceny H1 - H6 się nie zmieniają. MAE, cel jako zmiana oraz wejścia i cel per miasto wygrywają prawie dla każdego seeda.
 - H7 nie jest potwierdzona. Dodatkowe uczenie na dniu `X` daje małą, ale powtarzalną poprawę: o ok. 0.6 pp. trafień i najwyżej 0.002 AUC. Nie wynika ona z większej sieci, bo sieć kontrolna nie jest istotnie lepsza od bazy. Predykcja dnia `X` rzeczywiście nie wnosi nowych danych wejściowych, ale prawdziwe wartości dnia `X` są w uczeniu dodatkowym sygnałem. W praktyce zysk jest niewielki: ok. 4% z 17 pp., które dałaby znajomość tego dnia.
+
+---
+
+## E16. Łączenie ulepszeń temperatury
+
+- **Data:** 2026-12-24, **commit:** `cffc58f` (PR #14)
+- **Pytanie:** czy zyski z E01 (MAE), E02 (skale per miasto), E04 (cel jako zmiana) i E06 (dodatkowe uczenie na dniu `X`) się sumują?
+- **Konfiguracja:** `configs/experiments/e16_combinations.toml`, pełna siatka 16 wariantów po 20 seedów: koszt (MSE, MAE) x skale i cel (4 opcje) x uczenie na dniu `X` (nie, tak, pierwsza sieć zamrożona). Wszystkie warianty mają te same okna, z kompletnym dniem `X` (36 688 na train i 12 451 na val).
+
+Trafienia na val [%]:
+
+| Skale wejść / cel | MSE | MAE | MSE i dzień `X` | MAE i dzień `X` |
+| --- | --- | --- | --- | --- |
+| globalne / wartość | 53.5 $\pm$ 0.5 | 54.9 $\pm$ 0.4 | 54.2 $\pm$ 0.5 | 55.4 $\pm$ 0.4 |
+| globalne / zmiana | 54.7 $\pm$ 0.4 | 56.0 $\pm$ 0.3 | 55.1 $\pm$ 0.5 | **56.3 $\pm$ 0.3** |
+| per miasto / wartość per miasto | 54.4 $\pm$ 0.4 | 55.3 $\pm$ 0.4 | 54.8 $\pm$ 0.4 | 55.7 $\pm$ 0.3 |
+| per miasto / zmiana | 53.9 $\pm$ 0.5 | 55.6 $\pm$ 0.3 | 54.7 $\pm$ 0.5 | 56.0 $\pm$ 0.3 |
+
+**Wnioski:**
+
+- Zyski z MAE, celu jako zmiana i dnia `X` prawie w całości się sumują: razem +2.8 pp., a suma osobnych zysków to 3.2 pp. MAE daje 0.9 - 1.6 pp. w każdym zestawieniu, a dzień `X` 0.3 - 0.8 pp.
+- Skale per miasto nie dodają się do celu jako zmiana: razem dają mniej niż sam cel jako zmiana. Prawdopodobnie obie zmiany robią to samo, czyli usuwają różnice poziomu temperatury między miastami.
+- Uczenie na dniu `X` poprawia trafienia, ale nie RMSE.
+
+**Wybór modelu końcowego.** Regułę ustaliliśmy przed obejrzeniem wyników: bierzemy wariant z najwyższą średnią, chyba że prostszy jest od niego słabszy o mniej niż 2 błędy standardowe różnicy.
+
+- Temperatura: MAE, cel jako zmiana, skale globalne i uczenie na dniu `X` (56.3%). Najlepszy prostszy wariant, czyli to samo bez dnia `X`, jest słabszy o 0.34 pp. przy błędzie standardowym 0.09 pp.
+- Wiatr: uczenie na dniu `X` z E08 (AUC 0.741). Prostsza sieć bazowa jest słabsza o 0.002 przy błędzie standardowym poniżej 0.001.
+
+---
+
+## Model końcowy: ocena na zbiorze testowym
+
+- **Data:** 2026-12-24, **commit:** `7c70665` (PR #14)
+- **Konfiguracja:** `configs/final.toml`, 20 seedów (0 - 19). Modele wybrane w E16 (temperatura) i E08 (wiatr), dla porównania konfiguracje bazowe. Ocenę na zbiorze testowym wykonaliśmy jeden raz, po ustaleniu konfiguracji.
+- **Uczenie:** każda sieć uczy się dwa razy z tym samym seedem. W fazie `train` na train, z early stopping na val. W fazie `refit` od nowa na train + val, przez tyle epok, ile wyszło w fazie `train`. Prognozą końcową jest średnia predykcji 20 sieci z fazy `refit`.
+- **Odtworzenie:** `uv run python scripts/evaluate_final.py --workers 5`
+
+Obie decyzje podjęliśmy bez zbioru testowego:
+
+- Ponowne uczenie: w próbie na latach przesuniętych o rok wstecz (konfiguracja bazowa, 10 seedów, ocena na obecnym val) dało +1.9 pp. trafień i +0.006 AUC, dla każdego seeda.
+- Uśrednianie: na val średnia z 20 sieci z wcześniejszych serii była lepsza od pojedynczej sieci o ok. 2 pp. trafień i 0.007 AUC.
+
+### Temperatura, zbiór testowy (12 479 okien)
+
+| Model | Uczony na | Trafienia [%] | MAE | RMSE |
+| --- | --- | --- | --- | --- |
+| klimatologia | train | 44.9 | 3.11 | 4.22 |
+| persistence | - | 50.3 | 2.94 | 4.16 |
+| regresja liniowa | train | 52.3 $\pm$ 0.2 | 2.52 | 3.38 |
+| regresja liniowa per miasto | train + val | 55.2 | 2.41 | 3.29 |
+| sieć bazowa, pojedyncza | train + val | 54.6 $\pm$ 0.3 | 2.43 | 3.31 |
+| sieć bazowa, średnia z 20 | train + val | 56.6 | 2.34 | 3.20 |
+| sieć końcowa, pojedyncza | train + val | 56.5 $\pm$ 0.4 | 2.36 | 3.25 |
+| **sieć końcowa, średnia z 20** | train + val | **57.9** | **2.29** | **3.17** |
+
+### Silny wiatr, zbiór testowy
+
+| Model | Uczony na | AUC |
+| --- | --- | --- |
+| persistence | - | 0.654 |
+| klimatologia | train | 0.689 |
+| regresja logistyczna | train | 0.717 $\pm$ 0.000 |
+| sieć bazowa, pojedyncza | train + val | 0.729 $\pm$ 0.003 |
+| sieć bazowa, średnia z 20 | train + val | 0.735 |
+| sieć końcowa, pojedyncza | train + val | 0.732 $\pm$ 0.002 |
+| **sieć końcowa, średnia z 20** | train + val | **0.740** |
+
+### Skąd bierze się wynik
+
+| Model | Uczenie | Trafienia val [%] | Trafienia test [%] | AUC val | AUC test |
+| --- | --- | --- | --- | --- | --- |
+| bazowy, pojedynczy | train | 53.5 | 53.4 | 0.738 | 0.728 |
+| końcowy, pojedynczy | train | 56.3 | 55.7 | 0.740 | 0.731 |
+| końcowy, pojedynczy | train + val | - | 56.5 | - | 0.732 |
+| końcowy, średnia z 20 | train | 57.8 | 57.2 | 0.749 | 0.740 |
+| końcowy, średnia z 20 | train + val | - | 57.9 | - | 0.740 |
+
+Przedziały 95% różnic na zbiorze testowym (bootstrap po całych tygodniach, 1000 losowań, jednorazowe obliczenie poza skryptami):
+
+| Model końcowy wobec | Trafienia [pp.] | AUC |
+| --- | --- | --- |
+| średniej z 20 sieci bazowych | +1.3 (0.7 do 1.9) | +0.005 (0.002 do 0.008) |
+| regresji liniowej per miasto | +2.7 (1.6 do 3.8) | - |
+| regresji liniowej / logistycznej (1 seed) | +5.5 (4.2 do 6.8) | +0.024 (0.017 do 0.030) |
+
+**Wnioski:**
+
+- Model końcowy jest najlepszy w obu zadaniach i pokonuje wszystkie punkty odniesienia, także regresję liniową per miasto, która na val wygrywała z każdą pojedynczą zmianą sieci.
+- Porównanie z regresją liniową i logistyczną nie wynika tylko z większej liczby danych: model końcowy uczony wyłącznie na train też jest wyraźnie lepszy (57.2% i 0.740 wobec 52.3% i 0.717).
+- Wybór modelu na val przeniósł się na test. Zysk względem konfiguracji bazowej (pojedyncze sieci, uczenie na train) to +2.2 pp. na teście wobec +2.8 pp. na val.
+- Ponowne uczenie na train + val dało +0.9 pp. trafień (20/20 seedów), a dla wiatru prawie nic (+0.001 AUC). Zysk jest mniejszy niż w próbie sprzed roku. Tam ponowne uczenie zwiększało zbiór uczący o połowę, a tutaj o jedną trzecią.
+- Uśrednianie 20 sieci dało +1.4 pp. trafień i +0.009 AUC. Dla wiatru to więcej niż zmiana konfiguracji (+0.003).
+- Wiatr na teście wypada o ok. 0.01 AUC słabiej niż na val, a temperatura o ok. 0.7 pp. Przyczyny sprawdzi analiza błędów.
+
+Ograniczenia: test to jeden rok, a przedziały nie obejmują różnic między latami. Regresja liniowa i logistyczna były uczone tylko na train.

@@ -384,6 +384,7 @@ Każda seria: plik `configs/experiments/eNN_<nazwa>.toml`, uruchomienie, tabela 
 | E13 | Optymalizatory: SGD, SGD z momentum, Adam, kilka wartości lr | HO4 | [O] | |
 | E14 | Ablacja cech wejściowych (np. bez wilgotności / ciśnienia / kierunku wiatru / opisu pogody) | - | [O] | |
 | E15 | Cechy z innych miast | - | [O] | |
+| E16 | Łączenie ulepszeń temperatury z E01, E02, E04 i E06, pełna siatka 16 wariantów, 20 seedów (etap 10) | - | [W] | |
 
 Uwaga do E05: `DayBlockMLP` z taką samą głowicą jak bazowy MLP (enkoder 16-8, głowica 64-64) ma 8553 parametry, czyli więcej niż MLP (8449), bo głowica dostaje 24 liczby zamiast 27 cech pogodowych, a sam enkoder ma 296 parametrów. H5 mówi o mniejszej liczbie parametrów, więc wariant `blocks` potrzebuje krótszego opisu dnia, np. enkodera 16-4 (7717 parametrów). Badamy oba rozmiary: H5 oceniamy na 16-4, a 16-8 pokazuje, ile kosztuje krótszy opis dnia.
 
@@ -405,6 +406,7 @@ Serie E00 - E08 odpowiadają hipotezom z konspektu. Serie E09 - E15 są opcjonal
 - [ ] E13
 - [ ] E14
 - [ ] E15
+- [x] E16
 - [x] [W] Wyniki częściowe (kamień milowy 3): krótkie podsumowanie serii E00, E01, E02, E04 (tabele, wykresy, wstępne wnioski).
 - [x] [W] Podsumowanie serii E00 - E08 i ocena hipotez H1 - H9 (na początku `notes/experiments_log.md`).
 
@@ -412,12 +414,15 @@ Serie E00 - E08 odpowiadają hipotezom z konspektu. Serie E09 - E15 są opcjonal
 
 Branch: `feature/final-model`.
 
-- [ ] [W] Złożenie konfiguracji końcowej z najlepszych wariantów (wybór wyłącznie na podstawie wyników na val). Do sprawdzenia, czy sumują się zyski z E01 (MAE lub Huber), E02 (wejścia i cel per miasto), E04 (cel jako zmiana) i E06 (dodatkowe uczenie na dniu `X`). Różnice między najlepszymi wariantami są małe, więc porównujemy je na 20 seedach.
-- [ ] [W] Uczenie modeli końcowych dla wielu seedów. Opcjonalnie ponowne uczenie na train + val z liczbą epok ustaloną na val.
-- [ ] [W] Jednorazowa ewaluacja na zbiorze testowym: odsetek trafień, MAE, RMSE dla temperatury, AUC i krzywa ROC dla wiatru, porównanie z baseline'ami.
+- [x] [W] Złożenie konfiguracji końcowej z najlepszych wariantów (wybór wyłącznie na podstawie wyników na val, seria E16 na 20 seedach). Zyski z E01 (MAE), E04 (cel jako zmiana) i E06 (dodatkowe uczenie na dniu `X`) prawie w całości się sumują, a skale per miasto z E02 nic do nich nie dodają. Reguła wyboru: najwyższa średnia, chyba że prostszy wariant jest słabszy o mniej niż 2 błędy standardowe różnicy.
+- [x] [W] Uczenie modeli końcowych dla 20 seedów, także ponownie na train + val z liczbą epok ustaloną na val. Prognozą końcową jest średnia predykcji 20 sieci.
+- [x] [W] Jednorazowa ewaluacja na zbiorze testowym: odsetek trafień, MAE, RMSE dla temperatury, AUC i krzywa ROC dla wiatru, porównanie z baseline'ami. Wynik: 57.9% trafień i AUC 0.740.
+
+Analiza błędów powstaje w osobnym PR (branch `feature/error-analysis`):
+
 - [ ] [Z] Analiza błędów: per miasto, per pora roku, największe błędy.
 - [ ] [Z] Wpływ przesunięcia udziału dni z silnym wiatrem (train 37%, val 50%, test 57%) na wyniki i kalibrację.
-- [ ] [W] Zapis konfiguracji końcowej, seedów i hasha commita w raporcie.
+- [ ] [W] Zapis konfiguracji końcowej, seedów i hasha commita w raporcie (na razie są w `notes/experiments_log.md`).
 
 ### Etap 11. Raport końcowy
 
