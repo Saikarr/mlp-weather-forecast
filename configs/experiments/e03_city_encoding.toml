@@ -1,0 +1,16 @@
+# Encoding of the city: no information, one-hot vector, latitude and longitude.
+
+[experiment]
+name = "e03_city_encoding"
+bases = ["../base_temp.toml", "../base_wind.toml"]
+
+[[variants]]
+name = "none"
+data = { city_encoding = "none" }
+
+[[variants]]
+name = "one_hot"
+
+[[variants]]
+name = "coordinates"
+data = { city_encoding = "coordinates" }

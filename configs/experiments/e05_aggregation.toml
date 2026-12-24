@@ -1,0 +1,29 @@
+# Aggregation of the three input days. The day blocks use one encoder with shared
+# weights and the same head as the other variants. With the shorter description of
+# a day (4 values) the network has fewer parameters than the base one, with the
+# longer description (8 values) slightly more.
+
+[experiment]
+name = "e05_aggregation"
+bases = ["../base_temp.toml", "../base_wind.toml"]
+
+[[variants]]
+name = "flatten"
+
+[[variants]]
+name = "mean_trend"
+data = { aggregation = "mean_trend" }
+
+[[variants]]
+name = "mean"
+data = { aggregation = "mean" }
+
+[[variants]]
+name = "blocks_16_4"
+data = { aggregation = "blocks" }
+model = { type = "blocks", encoder_sizes = [16, 4] }
+
+[[variants]]
+name = "blocks_16_8"
+data = { aggregation = "blocks" }
+model = { type = "blocks", encoder_sizes = [16, 8] }
