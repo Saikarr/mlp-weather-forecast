@@ -1,0 +1,23 @@
+\section{Miary jakości i punkty odniesienia}
+\label{sec:evaluation}
+
+\subsection{Miary}
+
+Miarą główną dla temperatury jest \textbf{odsetek trafień}, czyli prognoz z błędem $e_i = \hat{y}_i - y_i$ nie większym niż 2\,\degC. Pomocniczo podajemy średni błąd bezwzględny (MAE), pierwiastek ze średniego kwadratu błędu (RMSE), który mocniej karze duże błędy, oraz obciążenie, czyli średni błąd ze znakiem (ujemne oznacza prognozy za niskie). Różnice odsetka trafień podajemy w punktach procentowych (pp.).
+
+Miarą dla wiatru jest \textbf{AUC}, pole pod krzywą ROC \cite{fawcett2006introduction}. Jest ono równe prawdopodobieństwu, że losowy dzień z silnym wiatrem dostanie wyższą prognozę niż losowy dzień bez niego: 0.5 oznacza zgadywanie, a 1 bezbłędne rozdzielenie klas. AUC zależy tylko od kolejności prognoz, więc nie wymaga wyboru progu i nie zależy bezpośrednio od udziału klas, który różni się między zbiorami.
+
+\subsection{Punkty odniesienia}
+\label{sec:baselines}
+
+Sieć porównujemy z prostymi predyktorami (seria E00):
+\begin{itemize}
+  \item \textbf{Persistence} powtarza ostatni znany dzień. Dla wiatru wynikiem jest najwyższa prędkość w trzech dniach wejściowych.
+  \item \textbf{Klimatologia} nie patrzy na ostatnie dni. Podaje średnią temperaturę dla miasta i dnia roku, a dla wiatru częstość silnego wiatru w danym mieście i miesiącu.
+  \item \textbf{Regresja liniowa i logistyczna} to sieci bez warstw ukrytych, uczone na tych samych wejściach co MLP. Pokazują, ile dają nieliniowe warstwy ukryte.
+  \item \textbf{Regresja liniowa per miasto} to 36 osobnych modeli temperatury dopasowanych metodą najmniejszych kwadratów.
+\end{itemize}
+
+\resulttable{Punkty odniesienia i sieć bazowa (rozdział~\ref{sec:protocol}) na zbiorze walidacyjnym. Dla modeli uczonych z losowym startem podajemy średnią i odchylenie po ziarnach.}{tab:e00}{report_e00}
+
+W obu zadaniach najlepszym punktem odniesienia są modele liniowe (tab.~\ref{tab:e00}). Sieć bazowa wyraźnie wygrywa z regresją logistyczną dla wiatru, ale dla temperatury jej przewaga nad regresją liniową jest mała, a regresja per miasto jest od niej lepsza o ponad 2\,pp. Konfiguracja bazowa ma więc spory zapas, a regresja per miasto jest poprzeczką dla ulepszeń z rozdziału~\ref{sec:experiments}.

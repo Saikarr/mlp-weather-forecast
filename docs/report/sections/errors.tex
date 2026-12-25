@@ -1,0 +1,48 @@
+\section{Analiza błędów}
+\label{sec:errors}
+
+Analizujemy prognozy modelu końcowego na zbiorze testowym. Trudność dnia mierzymy \textbf{zmianą temperatury} między ostatnim dniem wejściowym a dniem \win{O}. Jej średnia wartość bezwzględna jest równocześnie błędem MAE prognozy persistence.
+
+\subsection{Temperatura}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{report_forecasts.pdf}
+  \caption{Prognozy modelu końcowego na początku 2017 roku. Szary pas to przedział trafień ($\pm 2$\,\degC{} wokół prawdziwej temperatury). Przerwa oznacza brak kompletnych danych.}
+  \label{fig:forecasts}
+\end{figure}
+
+\paragraph{Decyduje zmienność pogody.} Rys.~\ref{fig:forecasts} pokazuje trzy różne miasta. W Nahariyyi temperatura zmienia się powoli i model trafia w 85.6\% dni w roku. W Nowym Jorku i Kansas City zimą występują skoki o kilkanaście stopni, a trafień w całym roku jest 43.7\% i 39.5\%. Prognoza podąża za prawdziwą temperaturą, ale z opóźnieniem i mniejszymi wahaniami.
+
+Ta sama zależność widać w całym zbiorze. Trafień jest najwięcej latem (74.3\%), mniej jesienią (57.7\%) i wiosną (53.5\%), a najmniej zimą (45.1\%). Między miastami różnice są jeszcze większe, od 85.6\% w Nahariyyi do 38.7\% w Denver, i prawie w całości wyjaśnia je zmienność temperatury: korelacja MAE ze średnią zmianą temperatury w miastach wynosi 0.996 (rys.~\ref{fig:difficulty}). Model jest lepszy od persistence we wszystkich 36 miastach, a od regresji liniowej per miasto w 30.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{final_difficulty_test.pdf}
+  \caption{Błąd modelu i średnia zmiana temperatury w każdym z 36 miast. Linia przerywana to błąd persistence.}
+  \label{fig:difficulty}
+\end{figure}
+
+\paragraph{Duże zmiany są prawie nieprzewidywalne.} Połowa dni jest spokojna, ze zmianą do 2\,\degC. Model trafia wtedy w 81\% przypadków, a w pozostałe dni w 35\%. Przy zmianach powyżej 6\,\degC{} trafienia są rzadkie (rys.~\ref{fig:changes}). Model przewiduje zmiany za małe, średnio od jednej trzeciej do prawie połowy prawdziwych. Nie jest to błąd skali, który dałoby się naprawić mnożeniem: gdy model przewiduje zmianę o 1\,\degC, prawdziwa wynosi średnio 1.08\,\degC. Z trzech dni zwykle nie widać, że nadchodzi duża zmiana, więc najlepszą prognozą jest wartość bliższa zwykłej.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{final_changes_test.pdf}
+  \caption{Odsetek trafień (po lewej) i średnia przewidziana zmiana (po prawej) w zależności od prawdziwej zmiany temperatury.}
+  \label{fig:changes}
+\end{figure}
+
+\paragraph{Największe błędy to nagłe zmiany zimą.} Błędy sięgają 16\,\degC. Przykładowo w Denver temperatura wzrosła w ciągu dwóch dni z $-17.3$ do 7.0\,\degC{} (20.12.2016), a model przewidział $-9.0$\,\degC. Błędów powyżej 10\,\degC{} jest 121, czyli 1\% okien, z czego 70\% zimą. Połowa z nich przypada na zaledwie 13 dni. Błędy w miastach oddalonych o mniej niż 500\,km mają średnią korelację 0.72, a w oddalonych o ponad 2000\,km żadnej ($-0.01$). Sąsiednie miasta mylą się więc razem, najpewniej z powodu tego samego frontu atmosferycznego. Sieć nie może go zobaczyć, bo zna tylko dane jednego miasta.
+
+\subsection{Silny wiatr}
+
+W okresie testowym udział dni z silnym wiatrem jest wyższy niż w uczącym w 35 z 36 miast (rozdział~\ref{sec:observations}). Model częściowo nadąża za tą zmianą, bo widzi wyższe prędkości w dniach wejściowych, ale nadal zaniża prawdopodobieństwo średnio o ok. 5\,pp. (51.5\% wobec 56.9\%, rys.~\ref{fig:windshare}). Ponowne uczenie na obu zbiorach prawie tego nie poprawia.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{final_wind_share_test.pdf}
+  \caption{Prawdziwy i przewidziany udział dni z silnym wiatrem w kolejnych miesiącach zbiorów walidacyjnego i testowego.}
+  \label{fig:windshare}
+\end{figure}
+
+Na samo AUC zaniżenie nie wpływa bezpośrednio, bo AUC zależy tylko od kolejności prognoz. Spadek AUC z 0.749 na zbiorze walidacyjnym do 0.740 na testowym ma inne źródło: w obrębie pojedynczych miast dni z silnym i słabszym wiatrem trudniej w okresie testowym odróżnić. Średnie AUC liczone osobno w każdym mieście spada z 0.690 do 0.657. Spadają też wyniki prostych predyktorów, które patrzą na ostatnie dni: regresji logistycznej z 0.722 do 0.717 i persistence z 0.674 do 0.654.

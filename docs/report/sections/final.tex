@@ -1,0 +1,46 @@
+\section{Model końcowy}
+\label{sec:final}
+
+\subsection{Wybór i procedura}
+
+Regułę wyboru ustaliliśmy przed obejrzeniem wyników serii E16: bierzemy wariant z najwyższą średnią na zbiorze walidacyjnym, chyba że prostszy jest od niego słabszy o mniej niż dwa błędy standardowe różnicy.
+\begin{itemize}
+  \item \textbf{Temperatura}: MAE, cel jako zmiana, skale globalne, model dwuetapowy z zamrożoną pierwszą siecią (56.3\%). To samo bez dnia \win{X} jest słabsze o 0.34\,pp. przy błędzie standardowym 0.09\,pp., więc bardziej złożony model zostaje.
+  \item \textbf{Silny wiatr}: model dwuetapowy z zamrożoną pierwszą siecią i kosztem BCE (AUC 0.741). Sieć bazowa jest słabsza o 0.0023 przy błędzie standardowym 0.0006.
+\end{itemize}
+Pozostałe ustawienia są takie jak w konfiguracji bazowej, a każda z obu sieci modelu ma dwie warstwy ukryte po 64 neurony. Model uczymy najpierw na zbiorze uczącym z early stopping, a potem od nowa na zbiorach uczącym i walidacyjnym razem, przez tyle samo epok. Prognozą końcową jest średnia prognoz 20 sieci (rozdział~\ref{sec:ensemble}).
+
+Zbioru testowego użyliśmy do oceny sieci jeden raz, po ustaleniu całej konfiguracji i procedury. Wcześniej znaliśmy na nim tylko wyniki punktów odniesienia z serii E00, które nie wpłynęły na żadną decyzję.
+
+\subsection{Wyniki na zbiorze testowym}
+
+\textbf{Model końcowy trafia w 57.9\% dni, z MAE równym 2.29\,\degC, a dla silnego wiatru osiąga AUC 0.740} (tab.~\ref{tab:final}, rys.~\ref{fig:final}). Jest najlepszy w obu zadaniach i pokonuje wszystkie punkty odniesienia, także regresję liniową per miasto, która na zbiorze walidacyjnym wygrywała z każdą pojedynczą zmianą sieci.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Wyniki na zbiorze testowym (12\,479 okien). \enquote{Oba} oznacza zbiory uczący i walidacyjny. Dla sieci pojedynczych oraz regresji liniowej i logistycznej podajemy średnią i odchylenie po ziarnach.}
+  \label{tab:final}
+  \small
+  \input{tables/report_final.tex}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{report_final.pdf}
+  \caption{Zbiór testowy. Po lewej prawdziwa i przewidziana temperatura (ciemniejszy kolor oznacza więcej okien). Po prawej krzywe ROC dla silnego wiatru, w nawiasach AUC.}
+  \label{fig:final}
+\end{figure}
+
+\paragraph{Pewność różnic.} Test to jeden rok, a sąsiednie dni i miasta są od siebie zależne, więc okien nie można traktować jak niezależnych prób. Przedziały ufności liczymy metodą bootstrap na całych blokach \cite{kunsch1989jackknife}: 1000 razy losujemy ze zwracaniem całe tygodnie (wszystkie miasta naraz) i za każdym razem liczymy różnicę między modelami. Żaden z przedziałów w tab.~\ref{tab:intervals} nie obejmuje zera.
+
+\resulttable{Przewaga modelu końcowego na zbiorze testowym i przedziały 95\%. Regresję liniową i logistyczną reprezentuje jedno ziarno.}{tab:intervals}{report_final_intervals}
+
+\paragraph{Skąd bierze się wynik.} Tab.~\ref{tab:steps} rozkłada wynik na kolejne decyzje:
+\begin{itemize}
+  \item \textbf{Konfiguracja}: zmiana z bazowej na końcową dała na teście +2.2\,pp. trafień wobec +2.8\,pp. na zbiorze walidacyjnym. Wybór przeniósł się więc na nowe dane.
+  \item \textbf{Ponowne uczenie} na obu zbiorach: +0.9\,pp. trafień, dla wszystkich 20 ziaren, a dla wiatru prawie nic.
+  \item \textbf{Uśrednianie} 20 sieci: +1.4\,pp. trafień i +0.009 AUC. Dla wiatru to więcej niż zysk z wszystkich zmian konfiguracji.
+\end{itemize}
+Przewaga nad modelami liniowymi nie wynika tylko z większej liczby danych: model końcowy uczony wyłącznie na zbiorze uczącym też jest wyraźnie lepszy (57.2\% i 0.740 wobec 52.3\% i 0.717).
+
+\resulttable{Wpływ kolejnych decyzji na wynik. Dla modeli pojedynczych średnia z 20 ziaren.}{tab:steps}{report_final_steps}

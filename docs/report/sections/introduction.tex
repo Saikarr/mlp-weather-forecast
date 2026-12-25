@@ -1,0 +1,38 @@
+\section{Wstęp}
+
+\subsection{Problem}
+
+Przewidujemy pogodę w wybranym mieście na podstawie samych pomiarów z poprzednich dni, bez map pogody i bez modeli fizycznych atmosfery. Zależność między pogodą z ostatnich dni i pogodą przyszłą ma znaleźć sieć neuronowa.
+
+Układ dni opisuje pięciodniowe okno \win{I I I X O} (rys.~\ref{fig:window}). Dni \win{I} to trzy kolejne dni, z których pochodzą dane wejściowe. Dzień \win{X} pomijamy: w praktyce prognozę wykonuje się w trakcie tego dnia, więc jego pomiary są jeszcze niepełne. Dzień \win{O} to dzień prognozy. Kolejne okna zachodzą na siebie.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      day/.style={draw, minimum width=17mm, minimum height=8mm, font=\ttfamily\large},
+      note/.style={font=\small, align=center},
+    ]
+    \node[day, fill=blue!12] (a) {I};
+    \node[day, fill=blue!12, right=1mm of a] (b) {I};
+    \node[day, fill=blue!12, right=1mm of b] (c) {I};
+    \node[day, fill=black!6, right=1mm of c] (d) {X};
+    \node[day, fill=orange!25, right=1mm of d] (e) {O};
+    \node[note, below=1mm of b] {pomiary z trzech dni\\(wejście sieci)};
+    \node[note, below=1mm of d] {dzień\\pominięty};
+    \node[note, below=1mm of e] {dzień\\prognozy};
+  \end{tikzpicture}
+  \caption{Okno pięciu kolejnych dni jednego miasta.}
+  \label{fig:window}
+\end{figure}
+
+Dla dnia \win{O} przewidujemy dwie wielkości:
+\begin{enumerate}
+  \item \textbf{Średnią dobową temperaturę} (regresja). Prognoza jest trafna, gdy myli się o najwyżej 2\,\degC.
+  \item \textbf{Dość silny wiatr} (klasyfikacja binarna). Dzień należy do klasy pozytywnej, gdy co najmniej jeden pomiar godzinowy prędkości wiatru wynosi co najmniej 6\,m/s. Sieć podaje prawdopodobieństwo takiego dnia.
+\end{enumerate}
+
+\subsection{Cel i zakres pracy}
+
+Celem jest zbudowanie klasycznej wielowarstwowej sieci neuronowej (MLP, \emph{multilayer perceptron}) dla obu zadań i sprawdzenie, które decyzje projektowe naprawdę wpływają na jakość prognozy. Badamy kodowanie danych, funkcję kosztu, budowę sieci i sposób wykorzystania dnia \win{X}. Każdą decyzję zapisaliśmy jako hipotezę i sprawdziliśmy w osobnej serii eksperymentów, powtarzanych dla wielu ziaren losowych.
+
+Ograniczamy się do sieci w pełni połączonych, uczonych propagacją wsteczną z optymalizatorem z rodziny SGD. Nie używamy sieci rekurencyjnych ani konwolucyjnych, mechanizmu attention, normalizacji batchy, dropoutu ani gotowych architektur.

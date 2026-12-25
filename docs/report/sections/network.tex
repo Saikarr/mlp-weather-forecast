@@ -1,0 +1,140 @@
+\section{Sieć neuronowa}
+\label{sec:network}
+
+\subsection{Kodowanie wejść i celów}
+\label{sec:encoding}
+
+W konfiguracji bazowej wejście sieci ma 65 liczb:
+\begin{itemize}
+  \item \textbf{pogoda, 27 liczb}: 9 cech z każdego z trzech dni, ułożonych jeden po drugim (spłaszczone okno),
+  \item \textbf{miasto, 36 liczb}: kod one-hot, czyli jedynka na pozycji danego miasta i zera na pozostałych,
+  \item \textbf{data, 2 liczby}: $\sin$ i $\cos$ kąta odpowiadającego dniowi roku dnia \win{O}.
+\end{itemize}
+
+Cechy pogodowe mają różne jednostki, więc sprowadzamy je do wspólnej skali. \textbf{Standaryzacja} odejmuje od cechy jej średnią i dzieli przez odchylenie standardowe. Średnia i odchylenie są wspólne dla wszystkich miast (wariant globalny) albo liczone osobno dla każdego miasta (wariant \emph{per miasto}). Normalizacja min-max skaluje cechę do przedziału od 0 do 1.
+
+Dla temperatury badamy trzy kodowania celu: wartość standaryzowaną globalnie, wartość standaryzowaną per miasto oraz \textbf{zmianę}, czyli standaryzowaną różnicę między temperaturą dnia \win{O} i ostatniego dnia wejściowego. Miary liczymy zawsze po przeliczeniu prognozy z powrotem na stopnie Celsjusza. Celem dla wiatru jest 0 lub 1.
+
+\subsection{Wielowarstwowy perceptron}
+\label{sec:init}
+
+Każda warstwa ukryta mnoży swoje wejście przez macierz wag, dodaje wektor obciążeń (biasów) i stosuje nieliniową funkcję aktywacji. Dla wejścia $\mathbf{x}$ i $L$ warstw ukrytych
+\begin{equation}
+  \label{eq:mlp}
+  \mathbf{h}^{(0)} = \mathbf{x}, \qquad
+  \mathbf{z}^{(l)} = \mathbf{W}^{(l)} \mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}, \qquad
+  \mathbf{h}^{(l)} = f\left(\mathbf{z}^{(l)}\right), \quad l = 1, \dots, L,
+\end{equation}
+a wyjście jest liniowe: $\hat{y} = \mathbf{w}^{\top} \mathbf{h}^{(L)} + b$. Funkcją aktywacji jest \textbf{ReLU}, $f(z) = \max(0, z)$. Jej pochodna dla $z > 0$ wynosi 1, więc sygnał błędu nie zanika przy przechodzeniu przez kolejne warstwy. Dla temperatury $\hat{y}$ jest zakodowaną temperaturą, a dla wiatru logitem, z którego prawdopodobieństwo liczy funkcja sigmoidalna $\sigma(\hat{y}) = 1 / (1 + e^{-\hat{y}})$.
+
+Sieć bazowa ma dwie warstwy ukryte po 64 neurony, czyli 8449 parametrów, ponad 4 razy mniej niż okien uczących. Temperatura i wiatr mają osobne sieci o tej samej budowie. Wagi początkowe warstw ukrytych losujemy metodą He \cite{he2015delving}, z rozkładu normalnego o odchyleniu $\sqrt{2 / n}$, gdzie $n$ to liczba wejść warstwy. Dzięki temu wielkość sygnału jest podobna w kolejnych warstwach mimo tego, że ReLU zeruje średnio jego połowę.
+
+Program napisaliśmy w Pythonie z biblioteką PyTorch \cite{paszke2019pytorch}. Bierzemy z niej tylko pojedynczą warstwę liniową, automatyczne różniczkowanie i optymalizator. Budowę sieci, przepływ sygnału, pętlę uczenia, early stopping, kodowanie danych i miary napisaliśmy sami.
+
+\subsection{Funkcje kosztu}
+\label{sec:losses}
+
+Dla temperatury badamy trzy funkcje błędu $e = \hat{y} - y$:
+\begin{equation}
+  L_{\mathrm{MSE}} = e^{2}, \qquad
+  L_{\mathrm{MAE}} = \lvert e \rvert, \qquad
+  L_{\delta} =
+  \begin{cases}
+    \tfrac{1}{2} e^{2}, & \lvert e \rvert \leq \delta, \\
+    \delta \left(\lvert e \rvert - \tfrac{1}{2}\delta\right), & \lvert e \rvert > \delta.
+  \end{cases}
+\end{equation}
+Trzecia to funkcja Hubera \cite{huber1964robust}: dla małych błędów kwadratowa, a dla dużych liniowa. O tym, czego uczy się sieć, decyduje pochodna kosztu. Dla MSE wynosi ona $2e$, więc jeden duży błąd wpływa na wagi tak jak wiele małych. Dla MAE jest równa $\pm 1$, więc każdy błąd ma ten sam wpływ. Nasza miara też nie rozróżnia błędu 5\,\degC{} i 15\,\degC, stąd hipoteza, że MAE i funkcja Hubera lepiej do niej pasują.
+
+Dla wiatru kosztem jest binarna entropia krzyżowa
+\begin{equation}
+  L_{\mathrm{BCE}} = -\left[y \log \sigma(\hat{y}) + (1 - y) \log\left(1 - \sigma(\hat{y})\right)\right],
+\end{equation}
+której pochodna to po prostu różnica między prognozą i prawdą, $\sigma(\hat{y}) - y$.
+
+\subsection{Warianty architektury}
+\label{sec:variants}
+
+Oprócz sieci bazowej badamy trzy modele, które inaczej przetwarzają te same dane (rys.~\ref{fig:architectures}).
+
+\paragraph{Bloki dni o wspólnych wagach.} Ten sam mały MLP, enkoder dnia, czyta kolejno każdy z trzech dni i zamienia jego 9 cech na krótki opis. Opisy trzech dni, miasto i data trafiają do dalszej części sieci. Enkoder oznaczamy rozmiarami warstw: 16-4 to 16 neuronów ukrytych i opis z 4 liczb.
+
+\paragraph{Model dwuetapowy.} Pierwsza sieć przewiduje z dni \win{I} wszystkie 9 cech dnia \win{X}. Druga dostaje te same wejścia co sieć bazowa i dodatkowo tę prognozę. Prawdziwe wartości dnia \win{X} są potrzebne tylko w uczeniu, jako cel pierwszej sieci. W wariancie \emph{zamrożonym} najpierw uczymy pierwszą sieć, a potem drugą, przy stałych wagach pierwszej. W wariancie \emph{łącznym} obie uczą się naraz, a do kosztu dla dnia \win{O} dodajemy MSE dla dnia \win{X}. Trzeci wariant, \emph{diagnostyczny}, podaje drugiej sieci prawdziwe wartości dnia \win{X}. Nie jest dozwoloną prognozą, ale pokazuje, ile dałaby znajomość tego dnia.
+
+\paragraph{Model wspólny dla obu zadań.} Jedna sieć ma wspólne warstwy ukryte i dwa wyjścia, a kosztem jest ważona suma $L = L_{temp} + \lambda L_{wind}$. Takie uczenie wielozadaniowe \cite{caruana1997multitask} może pomóc, jeśli oba zadania potrzebują podobnej reprezentacji pogody.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=6.5mm, inner sep=2.5pt},
+      source/.style={box, fill=blue!10},
+      hiddenlayer/.style={box, fill=black!6, minimum width=14mm},
+      encoder/.style={box, fill=green!14, minimum width=20mm},
+      result/.style={box, fill=orange!22},
+      arrow/.style={-{Stealth[length=2mm]}},
+      heading/.style={font=\footnotesize\bfseries, anchor=west},
+    ]
+    % base network
+    \node[heading] at (0, 0.65) {(a) sieć bazowa};
+    \node[source, anchor=west] (a0) at (0, 0) {pogoda 27, miasto 36, data 2};
+    \node[hiddenlayer, right=9mm of a0] (a1) {64, ReLU};
+    \node[hiddenlayer, right=9mm of a1] (a2) {64, ReLU};
+    \node[result, right=9mm of a2] (a3) {temperatura\\lub logit wiatru};
+    \draw[arrow] (a0) -- (a1);
+    \draw[arrow] (a1) -- (a2);
+    \draw[arrow] (a2) -- (a3);
+
+    % day blocks
+    \begin{scope}[yshift=-22mm]
+      \node[heading] at (0, 1.35) {(b) bloki dni o wspólnych wagach};
+      \node[source, anchor=west] (b1) at (0, 0.75) {dzień 1 (9)};
+      \node[source, anchor=west] (b2) at (0, 0) {dzień 2 (9)};
+      \node[source, anchor=west] (b3) at (0, -0.75) {dzień 3 (9)};
+      \node[encoder, right=8mm of b1] (e1) {enkoder 16-4};
+      \node[encoder, right=8mm of b2] (e2) {enkoder 16-4};
+      \node[encoder, right=8mm of b3] (e3) {enkoder 16-4};
+      \node[source, anchor=west] (bs) at (0, -1.5) {miasto 36, data 2};
+      \node[hiddenlayer, right=12mm of e2] (h1) {64, ReLU};
+      \node[hiddenlayer, right=7mm of h1] (h2) {64, ReLU};
+      \node[result, right=7mm of h2] (bo) {temperatura\\lub logit wiatru};
+      \foreach \i in {1, 2, 3} {
+        \draw[arrow] (b\i) -- (e\i);
+        \draw[arrow] (e\i.east) -- (h1.west);
+      }
+      \draw[arrow] (bs.east) -| (h1.south);
+      \draw[arrow] (h1) -- (h2);
+      \draw[arrow] (h2) -- (bo);
+    \end{scope}
+
+    % two-stage model
+    \begin{scope}[yshift=-51mm]
+      \node[heading] at (0, 0.7) {(c) model dwuetapowy};
+      \node[source, anchor=west] (c0) at (0, 0) {te same\\wejścia (65)};
+      \node[hiddenlayer, right=9mm of c0] (c1) {sieć 1\\64, 64};
+      \node[result, right=9mm of c1] (cx) {prognoza dnia \win{X}\\(9 cech)};
+      \node[hiddenlayer] (c2) at ($(cx) + (0, -1.2)$) {sieć 2\\64, 64};
+      \node[result, right=9mm of c2] (co) {temperatura\\lub logit wiatru};
+      \draw[arrow] (c0) -- (c1);
+      \draw[arrow] (c1) -- (cx);
+      \draw[arrow] (cx) -- (c2);
+      \draw[arrow] (c0.south) |- (c2.west);
+      \draw[arrow] (c2) -- (co);
+    \end{scope}
+
+    % multitask model
+    \begin{scope}[yshift=-77mm]
+      \node[heading] at (0, 0.7) {(d) model wspólny};
+      \node[source, anchor=west] (d0) at (0, 0) {pogoda 27, miasto 36, data 2};
+      \node[hiddenlayer, right=9mm of d0] (d1) {64, ReLU};
+      \node[hiddenlayer, right=9mm of d1] (d2) {64, ReLU};
+      \node[result, right=9mm of d2, yshift=4mm] (d3) {temperatura};
+      \node[result, right=9mm of d2, yshift=-4mm] (d4) {logit wiatru};
+      \draw[arrow] (d0) -- (d1);
+      \draw[arrow] (d1) -- (d2);
+      \draw[arrow] (d2.east) -- (d3.west);
+      \draw[arrow] (d2.east) -- (d4.west);
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Badane architektury. Liczby to rozmiary wejść i warstw. W modelu (b) trzy enkodery to ta sama sieć użyta trzy razy.}
+  \label{fig:architectures}
+\end{figure}

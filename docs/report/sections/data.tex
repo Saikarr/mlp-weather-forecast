@@ -1,0 +1,59 @@
+\section{Dane}
+\label{sec:data}
+
+\subsection{Źródło i przygotowanie}
+\label{sec:cleaning}
+
+Korzystamy ze zbioru \emph{Historical Hourly Weather Data 2012-2017} \cite{beniaguev2017weather}. Zawiera on godzinowe pomiary temperatury, wilgotności, ciśnienia oraz prędkości i kierunku wiatru z 36 miast (27 w USA, 3 w Kanadzie i 6 w Izraelu), a także współrzędne geograficzne miast. Słownego opisu pogody nie używamy. Znaczniki czasu są w UTC i według UTC liczymy też dobę, wspólnie dla wszystkich miast. Doba w Los Angeles trwa więc np. od 16:00 do 16:00 czasu lokalnego.
+
+\paragraph{Czyszczenie.} Podejrzane wartości oznaczamy jako brakujące. Niczego nie uzupełniamy, bo sztuczne wartości mogłyby zafałszować zarówno wejścia, jak i cele. Usuwamy:
+\begin{itemize}
+  \item \textbf{zamrożone rekordy}: część luk wypełniono w źródle kopią ostatniego pomiaru. Rozpoznajemy je po temperaturze identycznej co do setnych części stopnia przez co najmniej 6 godzin (1.6\% godzin zbioru uczącego, najdłuższa seria trwa 1069 godzin),
+  \item \textbf{ciśnienie spoza zakresu 950-1060\,hPa}, m.in. wartości mierzone na poziomie stacji w wysoko położonych miastach,
+  \item \textbf{pojedyncze skoki}: godziny z wiatrem silniejszym o co najmniej 10\,m/s niż w obu godzinach sąsiednich lub z temperaturą różną od nich o ponad 10\,\degC.
+\end{itemize}
+
+\paragraph{Cechy dzienne.} Dzień opisuje 9 liczb: średnia, najniższa i najwyższa temperatura, średnia wilgotność, średnie ciśnienie, średnia i najwyższa prędkość wiatru oraz średnie z $\sin$ i $\cos$ kierunku wiatru. Kierunek kodujemy dwiema liczbami, bo $359^{\circ}$ i $1^{\circ}$ to prawie ten sam kierunek. Cechę liczymy tylko wtedy, gdy ma w danym dniu co najmniej 18 ważnych pomiarów.
+
+\subsection{Podział i unikanie przecieków}
+\label{sec:split}
+
+Dane dzielimy według czasu (tab.~\ref{tab:windows}). Podział losowy byłby błędem: okna zachodzą na siebie, więc prawie identyczne przykłady trafiłyby do zbioru uczącego i testowego. Okno należy do zbioru tylko wtedy, gdy leży w nim wszystkie 5 dni, a odrzucamy je, gdy brakuje jakiejkolwiek cechy wejściowej lub celu. Na zbiorze uczącym dobieramy wagi i liczymy statystyki normalizacji, na walidacyjnym wybieramy liczbę epok i porównujemy warianty, a testowy służy tylko do końcowej oceny.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Podział danych. Ostatnia kolumna to udział okien z silnym wiatrem w dniu \win{O}.}
+  \label{tab:windows}
+  \begin{tabular}{llrr}
+    \toprule
+    Zbiór & Okres & Liczba okien & Silny wiatr \\
+    \midrule
+    uczący & 01.10.2012 - 30.11.2015 & 37\,237 & 37.5\% \\
+    walidacyjny & 01.12.2015 - 30.11.2016 & 12\,498 & 50.1\% \\
+    testowy & 01.12.2016 - 30.11.2017 & 12\,479 & 56.9\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Obserwacje ważne dla modelu}
+\label{sec:observations}
+
+\paragraph{Pominięty dzień utrudnia zadanie.} Autokorelacja mówi, jak bardzo wartość z danego dnia przypomina wartość sprzed kilku dni (rys.~\ref{fig:autocorrelation}). Dla samej temperatury jest wysoka, ale to głównie skutek pór roku. Ważniejsze jest odchylenie od normy dla danego miasta i dnia roku. Jego autokorelacja spada z 0.73 po jednym dniu do 0.44 po dwóch, a właśnie dwa dni dzielą ostatni dzień wejściowy od dnia \win{O}. Silny wiatr zależy od poprzednich dni jeszcze słabiej (0.25).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{report_autocorrelation.pdf}
+  \caption{Autokorelacja dziennych szeregów w zbiorze uczącym, średnia z 36 miast. Linia przerywana to odstęp między ostatnim dniem wejściowym i dniem \win{O}.}
+  \label{fig:autocorrelation}
+\end{figure}
+
+\paragraph{Miasta bardzo się różnią.} Średnia miesięczna temperatura wynosi od ok. $-9$\,\degC{} w Minneapolis w styczniu do 34\,\degC{} w Phoenix w lipcu. Różna jest też wielkość rocznego cyklu, więc sieć musi wiedzieć, którego miasta dotyczy prognoza.
+
+\paragraph{Udział silnego wiatru zmienia się skokowo.} Najwyraźniejszy skok widać między czerwcem i lipcem 2015 roku (rys.~\ref{fig:windtime}): udział dni z silnym wiatrem rośnie z 25\% do 56\%, a dni ze słabym wiatrem prawie znikają. Tak nagła zmiana w wielu miastach naraz wskazuje raczej na zmianę sposobu pomiaru niż pogody, choć w samym zbiorze nie ma informacji, która by to potwierdzała. Skutek jest ważny: sieć uczy się głównie na danych, w których silny wiatr jest rzadszy niż w okresie, na którym ją oceniamy.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{report_wind_in_time.pdf}
+  \caption{Udział dni z silnym wiatrem (co najmniej 6\,m/s) i ze słabym wiatrem (cały dzień poniżej 2.5\,m/s) w kolejnych miesiącach, wszystkie miasta razem.}
+  \label{fig:windtime}
+\end{figure}

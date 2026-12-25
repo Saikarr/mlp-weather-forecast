@@ -45,6 +45,21 @@ Ograniczenia: wszystkie porównania dotyczą jednego roku walidacyjnego, a odchy
 
 ---
 
+## Współczynnik uczenia konfiguracji bazowej
+
+- **Data:** 2026-12-24, **commit:** `4ec2e88` (`main`), plik konfiguracyjny dodany w PR #16
+- **Konfiguracja:** `configs/experiments/learning_rate.toml`, sieci bazowe z trzema współczynnikami uczenia, 5 seedów. Porównanie z prototypu powtórzone na zatwierdzonym kodzie, żeby raport opierał się na zapisanych uruchomieniach. Wyniki są takie same jak wtedy.
+
+| lr | Trafienia [%] | AUC | Najlepsza epoka (temperatura / wiatr) |
+| --- | --- | --- | --- |
+| $10^{-3}$ | 53.7 $\pm$ 0.7 | 0.739 $\pm$ 0.003 | 12 / 6 |
+| $3 \cdot 10^{-4}$ (baza) | 53.5 $\pm$ 0.3 | 0.739 $\pm$ 0.001 | 28 / 16 |
+| $10^{-4}$ | 53.5 $\pm$ 0.4 | 0.739 $\pm$ 0.001 | 62 / 49 |
+
+**Wnioski:** średnie są takie same w granicach rozrzutu. Zostaje $3 \cdot 10^{-4}$: rozrzut jest o połowę mniejszy niż przy $10^{-3}$, a uczenie ponad dwa razy krótsze niż przy $10^{-4}$.
+
+---
+
 ## E00. Predyktory odniesienia
 
 - **Data:** 2026-12-24, **commit:** `704051b` (PR #12)
@@ -360,13 +375,13 @@ Obie decyzje podjęliśmy bez zbioru testowego:
 | końcowy, średnia z 20 | train | 57.8 | 57.2 | 0.749 | 0.740 |
 | końcowy, średnia z 20 | train + val | - | 57.9 | - | 0.740 |
 
-Przedziały 95% różnic na zbiorze testowym (bootstrap po całych tygodniach, 1000 losowań, jednorazowe obliczenie poza skryptami):
+Przedziały 95% różnic na zbiorze testowym (bootstrap po całych tygodniach, 1000 losowań, liczy je `scripts/make_report.py`):
 
 | Model końcowy wobec | Trafienia [pp.] | AUC |
 | --- | --- | --- |
-| średniej z 20 sieci bazowych | +1.3 (0.7 do 1.9) | +0.005 (0.002 do 0.008) |
-| regresji liniowej per miasto | +2.7 (1.6 do 3.8) | - |
-| regresji liniowej / logistycznej (1 seed) | +5.5 (4.2 do 6.8) | +0.024 (0.017 do 0.030) |
+| średniej z 20 sieci bazowych | +1.3 (0.8 do 1.8) | +0.005 (0.003 do 0.007) |
+| regresji liniowej per miasto | +2.7 (1.7 do 3.7) | - |
+| regresji liniowej / logistycznej (1 seed) | +5.5 (4.3 do 6.7) | +0.024 (0.017 do 0.031) |
 
 **Wnioski:**
 
@@ -385,7 +400,7 @@ Ograniczenia: test to jeden rok, a przedziały nie obejmują różnic między la
 
 - **Data:** 2026-12-24 (PR #15)
 - **Dane:** zapisane predykcje modelu końcowego (średnia z 20 sieci, faza `refit`) na zbiorze testowym, bez ponownego uczenia. Model się nie zmienił.
-- **Odtworzenie:** `uv run python scripts/analyze_errors.py`. Liczby oznaczone (*) to jednorazowe obliczenia poza skryptem.
+- **Odtworzenie:** `uv run python scripts/analyze_errors.py`. Liczby oznaczone (*) są w podsumowaniu `results/final/errors_summary_test.csv`, które zapisuje ten sam skrypt.
 
 "Zmiana" to różnica temperatury między ostatnim dniem wejściowym a dniem `O`. Jej średnia wartość bezwzględna jest jednocześnie błędem MAE prognozy persistence.
 
@@ -436,11 +451,11 @@ Błąd kalibracji to średnia różnica między przewidzianym prawdopodobieństw
 - Połowa dni jest spokojna (zmiana do 2 stopni). Wtedy model trafia w 81% przypadków, a w pozostałe dni w 35% (*).
 - Model przewiduje za małe zmiany: średnio od jednej trzeciej do prawie połowy prawdziwej. To rozsądna ostrożność, a nie błąd skali: gdy przewiduje zmianę o 1 stopień, prawdziwa wynosi średnio 1.08 stopnia (*). Po prostu z trzech dni zwykle nie widać, że nadchodzi duża zmiana.
 - Największe błędy (15 - 16 stopni) to nagłe, przeważnie zimowe ocieplenia i ochłodzenia w głębi Ameryki Północnej. Błędów powyżej 10 stopni jest 121 (1% okien), 70% z nich zimą (*).
-- Duże błędy występują tego samego dnia w wielu miastach: połowa ze 121 przypada na 12 dni (*). Błędy w Saint Louis i Indianapolis mają korelację 0.88 (*). To ten sam front, którego sieć nie widzi, bo zna tylko dane jednego miasta.
+- Duże błędy występują tego samego dnia w wielu miastach: połowa ze 121 przypada na 13 dni (*). Błędy w miastach oddalonych o mniej niż 500 km mają średnią korelację 0.72, a w oddalonych o ponad 2000 km -0.01 (*). To ten sam front, którego sieć nie widzi, bo zna tylko dane jednego miasta.
 
 **Wnioski, przesunięcie udziału silnego wiatru:**
 
-- Udział dni z silnym wiatrem wzrósł względem train w 35 z 36 miast, a dni z bardzo słabym wiatrem (maksimum poniżej 2.5 m/s) prawie zniknęły: 15% na train, 7% na val i 2% na test (*). Taki wzór wskazuje raczej na zmianę sposobu pomiaru lub źródła danych niż na zmianę pogody, ale nie możemy tego potwierdzić.
+- Udział dni z silnym wiatrem wzrósł względem train w 35 z 36 miast, a dni z bardzo słabym wiatrem (maksimum poniżej 2.5 m/s) prawie zniknęły: 15% na train, 7% na val i 2% na test (*). Udział zmienia się skokowo, najwyraźniej między czerwcem a lipcem 2015 (z 25% do 56%). Taki wzór wskazuje raczej na zmianę sposobu pomiaru lub źródła danych niż na zmianę pogody, ale nie możemy tego potwierdzić.
 - Model częściowo nadąża za zmianą, bo widzi wyższe prędkości w dniach wejściowych (np. Jerozolima: 19% na train, 54% na teście, prognoza 47%). Nadal jednak zaniża prawdopodobieństwo średnio o 5 pp. Zaniżony jest cały przebieg krzywej kalibracji i 32 z 36 miast (*).
 - Ponowne uczenie na train + val prawie nie poprawia kalibracji (0.059 -> 0.054).
 - Na AUC zaniżenie nie wpływa bezpośrednio, bo AUC zależy tylko od kolejności prognoz. Trafność przy progu z val też prawie nie cierpi: 67.5% wobec 68.2% przy najlepszym ze sprawdzonych progów (0.4) (*).

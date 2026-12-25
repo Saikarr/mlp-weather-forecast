@@ -203,6 +203,7 @@ The files in `configs/experiments/` compare:
 - `e07_multitask` - one network for both tasks and two separate ones
 - `e08_repeatability`, `e08_key_variants`, `e08_skipped_day` - the base configuration and the closest comparisons repeated with 20 seeds
 - `e16_combinations` - all combinations of the changes that improved the temperature model, 20 seeds
+- `learning_rate` - learning rates of the base configuration
 
 Their results are described in `notes/experiments_log.md` (in Polish).
 
@@ -255,12 +256,15 @@ Writes figures to `docs/outline/figures/` and CSV tables to `docs/outline/tables
 
 ## Documents
 
-The project outline is written in LaTeX (`docs/outline/`). Building it requires a LaTeX distribution with `latexmk`, `pdflatex` and `biber` (for example MiKTeX or TeX Live):
+The project outline (`docs/outline/`) and the final report (`docs/report/`) are written in LaTeX, in Polish. The compiled files are [outline.pdf](docs/outline/outline.pdf) and [report.pdf](docs/report/report.pdf). Building them requires a LaTeX distribution with `latexmk`, `pdflatex` and `biber` (for example MiKTeX or TeX Live):
 
 ```
-cd docs/outline
-latexmk -pdf outline.tex
+uv run python scripts/make_report.py
+cd docs/report
+latexmk -pdf report.tex
 ```
+
+The first command creates the tables and figures of the report (`report_*`) from the stored runs of all experiments, `e00_baselines` and `final`. It also prints the 95% confidence intervals of the differences on the test split, estimated with a bootstrap over whole weeks. The figures and tables of the error analysis (`final_*`) come from `analyze_errors.py`.
 
 ## Project structure
 
