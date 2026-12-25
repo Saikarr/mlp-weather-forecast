@@ -1,0 +1,17 @@
+# Learning rate of the base networks of both tasks.
+
+[experiment]
+name = "learning_rate"
+bases = ["../base_temp.toml", "../base_wind.toml"]
+seeds = [0, 1, 2, 3, 4]
+
+[[variants]]
+name = "1e-3"
+training = { learning_rate = 1e-3 }
+
+[[variants]]
+name = "3e-4"
+
+[[variants]]
+name = "1e-4"
+training = { learning_rate = 1e-4 }
