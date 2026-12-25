@@ -1,0 +1,14 @@
+\begin{tabular}{lrrrrr}
+  \toprule
+  Model & Uczony na & Trafienia [\%] & MAE [$^{\circ}$C] & RMSE [$^{\circ}$C] & AUC \\
+  \midrule
+  klimatologia & uczący & $44.9$ & $3.11$ & $4.22$ & $0.689$ \\
+  persistence & - & $50.3$ & $2.94$ & $4.16$ & $0.654$ \\
+  regresja liniowa / logistyczna & uczący & $52.3 \pm 0.2$ & $2.52 \pm 0.01$ & $3.38 \pm 0.00$ & $0.717 \pm 0.000$ \\
+  regresja liniowa per miasto & oba & $55.2$ & $2.41$ & $3.29$ & - \\
+  sieć bazowa, pojedyncza & oba & $54.6 \pm 0.3$ & $2.43 \pm 0.02$ & $3.31 \pm 0.03$ & $0.729 \pm 0.003$ \\
+  sieć bazowa, średnia z 20 & oba & $56.6$ & $2.34$ & $3.20$ & $0.735$ \\
+  sieć końcowa, pojedyncza & oba & $56.5 \pm 0.4$ & $2.36 \pm 0.01$ & $3.25 \pm 0.02$ & $0.732 \pm 0.002$ \\
+  \textbf{sieć końcowa, średnia z 20} & \textbf{oba} & $\mathbf{57.9}$ & $\mathbf{2.29}$ & $\mathbf{3.17}$ & $\mathbf{0.740}$ \\
+  \bottomrule
+\end{tabular}
