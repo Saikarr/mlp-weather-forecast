@@ -68,6 +68,7 @@ mlp-weather-forecast/
   configs/                      konfiguracje eksperymentów (TOML)
     base_temp.toml
     base_wind.toml
+    final.toml                  modele końcowe
     experiments/
       e01_losses.toml
       ...
@@ -86,18 +87,24 @@ mlp-weather-forecast/
     config.py                   wczytywanie i walidacja konfiguracji
     experiment.py               uruchamianie wariantów x seedów
     results.py                  zapis i odczyt wyników, średnie po seedach
+    comparison.py               różnice w parach seedów, bootstrap blokowy
+    error_analysis.py           tabele błędów modelu końcowego
+    reporting.py                zapis wykresów i tabel LaTeX
     reproducibility.py          seedy, wersja programu, hash commita
   scripts/
     eda.py                      analiza eksploracyjna, wykresy do konspektu
     run_baselines.py            predyktory odniesienia (seria E00), na val i test
     run_experiment.py           uruchomienie eksperymentu z pliku konfiguracyjnego
     summarize_results.py        tabele zbiorcze (średnia i odchylenie po seedach)
-    make_plots.py               wykresy do raportu
+    make_plots.py               wykresy pojedynczych serii
+    evaluate_final.py           uczenie i ocena modeli końcowych na zbiorze testowym
+    analyze_errors.py           analiza błędów modelu końcowego
+    make_report.py              tabele i wykresy raportu końcowego
   tests/                        testy pytest
   results/                      surowe wyniki uruchomień (w .gitignore)
   docs/
     outline/                    konspekt (LaTeX)
-    report/                     raport końcowy (LaTeX, figures/, tables/, references.bib)
+    report/                     raport końcowy (LaTeX, sections/, figures/, tables/, references.bib)
 ```
 
 Struktura może się zmieniać w trakcie implementacji, ale każda istotna zmiana powinna zostać uzgodniona i naniesiona w tym pliku.
@@ -146,7 +153,7 @@ Mapowanie na harmonogram z polecenia:
 | 3. Wyniki częściowe | 9 (serie oznaczone jako "wyniki częściowe") |
 | 4. Oddanie końcowe | 9 (pozostałe serie), 10, 11 |
 
-Terminy kamieni milowych: do uzupełnienia.
+Termin oddania raportu: 26.01.2027.
 
 ---
 
@@ -388,7 +395,7 @@ Każda seria: plik `configs/experiments/eNN_<nazwa>.toml`, uruchomienie, tabela 
 
 Uwaga do E05: `DayBlockMLP` z taką samą głowicą jak bazowy MLP (enkoder 16-8, głowica 64-64) ma 8553 parametry, czyli więcej niż MLP (8449), bo głowica dostaje 24 liczby zamiast 27 cech pogodowych, a sam enkoder ma 296 parametrów. H5 mówi o mniejszej liczbie parametrów, więc wariant `blocks` potrzebuje krótszego opisu dnia, np. enkodera 16-4 (7717 parametrów). Badamy oba rozmiary: H5 oceniamy na 16-4, a 16-8 pokazuje, ile kosztuje krótszy opis dnia.
 
-Serie E00 - E08 odpowiadają hipotezom z konspektu. Serie E09 - E15 są opcjonalne (hipotezy dodatkowe z sekcji 5) i wykonujemy je tylko wtedy, gdy starczy czasu. Każdą wykonaną serię opisujemy w raporcie.
+Serie E00 - E08 odpowiadają hipotezom z konspektu. Serie E09 - E15 są opcjonalne (hipotezy dodatkowe z sekcji 5). Zdecydowaliśmy, że ich nie wykonujemy, bo wyników i hipotez jest wystarczająco dużo. Każdą wykonaną serię opisujemy w raporcie.
 
 - [x] E00
 - [x] E01
@@ -422,33 +429,35 @@ Analiza błędów (osobny PR, branch `feature/error-analysis`), wyniki w `notes/
 
 - [x] [Z] Analiza błędów: per miasto, per pora roku, największe błędy.
 - [x] [Z] Wpływ przesunięcia udziału dni z silnym wiatrem (train 37%, val 50%, test 57%) na wyniki i kalibrację.
-- [ ] [W] Zapis konfiguracji końcowej, seedów i hasha commita w raporcie (na razie są w `notes/experiments_log.md`).
+- [x] [W] Zapis konfiguracji końcowej, seedów i hasha commita (dziennik eksperymentów). Raport podaje samą konfigurację, bez hashy.
 
 ### Etap 11. Raport końcowy
 
-Branch: `feature/report`. Pliki: `docs/report/report.tex`, `docs/report/references.bib`, `docs/report/figures/`.
+Branch: `feature/report`. Pliki: `docs/report/report.tex`, `docs/report/sections/`, `docs/report/references.bib`, `docs/report/figures/`, `docs/report/tables/`. Tabele i wykresy raportu tworzy `scripts/make_report.py`.
+
+Prowadzący dostaje foldery z raportem, `src/`, `tests/`, `configs/`, `scripts/` oraz pliki `README.md`, `pyproject.toml`, `.python-version` i `uv.lock`. Raport nie odwołuje się więc do repozytorium, gita, notatek ani testów. Długość: poniżej 30 stron, z naciskiem na hipotezy, eksperymenty i wyniki.
 
 Struktura (wymagana): streszczenie, wstęp, część główna, podsumowanie z wnioskami, bibliografia. Na zajęciach prezentujemy sam raport, bez osobnych slajdów.
 
-- [ ] [W] Streszczenie.
-- [ ] [W] Wstęp: opis problemu zrozumiały bez znajomości treści zadania, cel pracy.
-- [ ] [W] Dane: źródło, opis zmiennych, EDA, czyszczenie, agregacja dzienna, okno `I I I X O`, podział chronologiczny i unikanie przecieków.
-- [ ] [W] Opis sieci i implementacji: budowa MLP, propagacja wsteczna, funkcja aktywacji, inicjalizacja wag, funkcje kosztu, warianty architektur (bloki dni, multitask, dzień pośredni), struktura programu.
-- [ ] [W] **Szczegółowy opis metod uczenia** (brak oznacza niezaliczenie): SGD na mini-batchach, momentum, Adam (wzory aktualizacji, znaczenie hiperparametrów, uzasadnienie wyboru), early stopping, ewentualnie weight decay.
-- [ ] [W] Hipotezy badawcze.
-- [ ] [W] Opis eksperymentów: pełna konfiguracja i uzasadnienie każdej serii.
-- [ ] [W] Wyniki: tabele (średnia $\pm$ odchylenie po seedach), wykresy strat i metryk, analiza w odniesieniu do hipotez.
-- [ ] [W] Model końcowy i wyniki na zbiorze testowym, porównanie z baseline'ami.
-- [ ] [W] Powtarzalność: wersja programu (hash commita), seedy, podział danych, parametry modeli, sposób uruchomienia.
-- [ ] [W] Podsumowanie z wnioskami (które hipotezy się potwierdziły, ograniczenia, możliwe dalsze kroki).
-- [ ] [W] Bibliografia: każda pozycja cytowana w tekście (np. propagacja wsteczna, Adam, inicjalizacja He, funkcja Hubera, ROC / AUC, źródło zbioru danych). Pozycje do weryfikacji przed dodaniem.
-- [ ] [W] Kontrola: każdy przeprowadzony eksperyment jest opisany w raporcie (nieopisane nie są brane pod uwagę przy ocenie).
+- [x] [W] Streszczenie.
+- [x] [W] Wstęp: opis problemu zrozumiały bez znajomości treści zadania, cel pracy.
+- [x] [W] Dane: źródło, opis zmiennych, EDA, czyszczenie, agregacja dzienna, okno `I I I X O`, podział chronologiczny i unikanie przecieków.
+- [x] [W] Opis sieci i implementacji: budowa MLP, propagacja wsteczna, funkcja aktywacji, inicjalizacja wag, funkcje kosztu, warianty architektur (bloki dni, multitask, dzień pośredni), struktura programu.
+- [x] [W] **Szczegółowy opis metod uczenia** (brak oznacza niezaliczenie): SGD na mini-batchach, momentum, Adam (wzory aktualizacji, znaczenie hiperparametrów, uzasadnienie wyboru), early stopping, ewentualnie weight decay.
+- [x] [W] Hipotezy badawcze.
+- [x] [W] Opis eksperymentów: pełna konfiguracja i uzasadnienie każdej serii.
+- [x] [W] Wyniki: tabele (średnia $\pm$ odchylenie po seedach), wykresy strat i metryk, analiza w odniesieniu do hipotez.
+- [x] [W] Model końcowy i wyniki na zbiorze testowym, porównanie z baseline'ami.
+- [x] [W] Powtarzalność: w raporcie tylko ogólna idea (seedy, wielokrotne uruchomienia), podział danych i parametry modeli. Hashe commitów są w `notes/experiments_log.md`, a sposób uruchomienia w `README.md`.
+- [x] [W] Podsumowanie z wnioskami (które hipotezy się potwierdziły, ograniczenia, możliwe dalsze kroki).
+- [x] [W] Bibliografia: każda pozycja cytowana w tekście (np. propagacja wsteczna, Adam, inicjalizacja He, funkcja Hubera, ROC / AUC, źródło zbioru danych). Pozycje do weryfikacji przed dodaniem.
+- [x] [W] Kontrola: każdy przeprowadzony eksperyment jest opisany w raporcie (nieopisane nie są brane pod uwagę przy ocenie).
 
 ---
 
 ## 5. Hipotezy badawcze
 
-Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfikowane w seriach E00 - E08. Hipotezy dodatkowe HO1 - HO5 są opcjonalne: nie ma ich w konspekcie, a ich serie (E09 - E13) wykonujemy tylko wtedy, gdy starczy czasu. Nie wszystkie obszary wymogów badawczych z polecenia są obowiązkowe. Funkcje aktywacji i większość pytań o architekturę sieci zostały odsunięte, bo były już badane w innym projekcie.
+Hipotezy H1 - H9 są w konspekcie (`docs/outline/outline.tex`) i będą weryfikowane w seriach E00 - E08. Hipotezy dodatkowe HO1 - HO5 są opcjonalne: nie ma ich w konspekcie, a ich serii (E09 - E13) nie wykonujemy. Nie wszystkie obszary wymogów badawczych z polecenia są obowiązkowe. Funkcje aktywacji i większość pytań o architekturę sieci zostały odsunięte, bo były już badane w innym projekcie.
 
 ### Hipotezy główne (konspekt)
 
@@ -549,11 +558,12 @@ Próg dla accuracy i F1 wyznaczamy na val (maksimum TPR - FPR). F1 interpretujem
 - [x] Czy dane (`data/`, ok. 71 MB) trafiają do repozytorium (nie, są w `.gitignore`).
 - [x] Wartość `min_hours` i reguły czyszczenia danych (`min_hours = 18`, reguły w `notes/eda.md`).
 - [x] Definicja doby (UTC, bez konwersji na czas lokalny).
-- [ ] Ostateczny podział train / val (proponowany: val = 12.2015 - 11.2016).
+- [x] Ostateczny podział train / val (val = 12.2015 - 11.2016).
 - [x] Liczba seedów (5, w E08 20).
 - [x] Współczynnik uczenia konfiguracji bazowej ($3 \cdot 10^{-4}$, uzasadnienie w sekcji 6.1).
-- [ ] Czy uwzględniamy opis pogody (`weather_description`) jako cechę i jak grupujemy kategorie.
+- [x] Czy uwzględniamy opis pogody (`weather_description`) jako cechę (nie, żadna seria go nie używa).
 - [x] Sposób kompilacji LaTeX (lokalnie: MiKTeX + `latexmk`, `pdflatex`, `biber`; PDF commitowany do repozytorium).
-- [ ] Terminy kamieni milowych.
-- [ ] Źródło zbioru danych do bibliografii (w konspekcie: Kaggle, Historical Hourly Weather Data 2012-2017; do potwierdzenia z treścią zadania).
+- [x] Terminy kamieni milowych (raport: 26.01.2027).
+- [x] Serie opcjonalne E09 - E15 (nie wykonujemy, wyników i hipotez jest wystarczająco dużo).
+- [x] Źródło zbioru danych do bibliografii (Kaggle, Historical Hourly Weather Data 2012-2017).
 - [x] Autorzy na stronie tytułowej konspektu (Marcin Falkowski, Antoni Kingston).

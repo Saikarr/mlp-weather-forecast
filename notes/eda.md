@@ -40,7 +40,7 @@ Okno jest ważne, gdy 3 dni wejściowe mają wszystkie cechy, dzień `O` ma oba 
 ## Cele
 
 - **Temperatura:** rozkład średniej dobowej jest podobny we wszystkich zbiorach (zakres ok. -25 do 40 stopni C). Wyraźny cykl roczny i duże różnice klimatyczne między miastami (średnie miesięczne: Miami od ok. 21 do 29 stopni C, Minneapolis od ok. -9 do 22 stopni C).
-- **Silny wiatr:** udział dni z silnym wiatrem rośnie w czasie: 2013 - 2015 ok. 37 - 39%, 2016 ok. 50%, 2017 ok. 57%. Wzrost obejmuje większość miast i wszystkie miesiące, a średnia prędkość wiatru rośnie z ok. 2.4 do 3.2 m/s. To najpewniej zmiana w źródle danych, a nie w klimacie. Wynika z tego przesunięcie rozkładu klas między train a val i test. AUC nie zależy od udziału klas, ale kalibracja prawdopodobieństw będzie gorsza. Trzeba to opisać w raporcie. Duże różnice między miastami: od ok. 10% (Beersheba) do ok. 70% (Montreal, Toronto).
+- **Silny wiatr:** udział dni z silnym wiatrem rośnie w czasie: 2013 - 2015 ok. 37 - 39%, 2016 ok. 50%, 2017 ok. 57%. Wzrost obejmuje większość miast i wszystkie miesiące, a średnia prędkość wiatru rośnie z ok. 2.4 do 3.2 m/s. Wzrost nie jest stopniowy: między czerwcem a lipcem 2015 udział skacze z 25% do 56%, a dni z wiatrem stale poniżej 2.5 m/s spadają z 23% do poniżej 1%. Podobne skoki są w 2013 i 2014. To najpewniej zmiana w źródle danych, a nie w klimacie. Wynika z tego przesunięcie rozkładu klas między train a val i test. AUC nie zależy od udziału klas, ale kalibracja prawdopodobieństw będzie gorsza. Trzeba to opisać w raporcie. Duże różnice między miastami: od ok. 10% (Beersheba) do ok. 70% (Montreal, Toronto).
 
 ## Autokorelacja (train, średnia po miastach)
 
