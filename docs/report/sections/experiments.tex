@@ -1,0 +1,224 @@
+\section{Eksperymenty}
+\label{sec:experiments}
+
+\subsection{Protokół}
+\label{sec:protocol}
+
+Punktem wyjścia jest konfiguracja bazowa (tab.~\ref{tab:base}). Każda z serii E01-E07 zmienia jeden jej element, a reszta pozostaje taka sama, więc różnicę wyników można przypisać tej zmianie. Konfiguracja bazowa nie zmienia się między seriami, nawet jeśli któraś seria znalazła lepszy wariant. Seria E08 powtarza najważniejsze porównania na większej liczbie ziaren, a E16 łączy najlepsze warianty. Razem z porównaniem współczynników uczenia i modelem końcowym to 1170 uruchomień. Serii E09-E15, przewidzianych jako dodatkowe, nie wykonaliśmy. Wszystkie wyniki w tym rozdziale pochodzą ze zbioru walidacyjnego.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Konfiguracja bazowa. Sieci dla temperatury i wiatru różnią się tylko celem i kosztem.}
+  \label{tab:base}
+  \small
+  \begin{tabularx}{0.95\textwidth}{lY}
+    \toprule
+    Element & Ustawienie \\
+    \midrule
+    Wejścia & 9 cech z każdego z 3 dni \win{I} (spłaszczone), miasto (one-hot), dzień roku ($\sin$, $\cos$), razem 65 liczb \\
+    Normalizacja wejść & standaryzacja globalna \\
+    Architektura & 2 warstwy ukryte po 64 neurony, ReLU, inicjalizacja He \\
+    Cel i koszt & temperatura standaryzowana globalnie, MSE \,/\, silny wiatr, BCE \\
+    Optymalizator & Adam, $\eta = 3 \cdot 10^{-4}$, $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$, mini-batch 256 \\
+    Zakończenie uczenia & early stopping według kosztu na zbiorze walidacyjnym, cierpliwość 15 epok, limit 200 epok \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Powtarzalność.} Ziarno losowe ustala wagi początkowe i kolejność okien, a pozostałe obliczenia nie zawierają losowości, więc to samo ziarno zawsze daje ten sam wynik. Jedno uczenie to jednak za mało, żeby porównać dwa warianty, bo różnica może wynikać ze szczęśliwego losowania. Dlatego każdy wariant uczymy dla 5 ziaren, a najważniejsze porównania dla 20, i podajemy średnią z odchyleniem standardowym. Różnic mniejszych niż ten rozrzut nie uznajemy za istotne. Liczymy je przed zaokrągleniem, więc mogą nieznacznie odbiegać od różnicy liczb w tabeli.
+
+% ------------------------------------------------------------------
+\subsection{E01: funkcja kosztu dla temperatury (H4)}
+
+\paragraph{Konfiguracja.} Zmieniamy tylko koszt: MSE, MAE i funkcję Hubera z progiem $\delta$ od 0.5 do 8\,\degC. Wartość $\delta = 2$ odpowiada granicy trafienia, mniejsze zbliżają koszt do MAE, a większe do MSE.
+
+\resulttable{E01: funkcja kosztu (5 ziaren). W ostatniej kolumnie średni numer najlepszej epoki.}{tab:e01}{report_e01}
+
+\paragraph{Wyniki.} MAE i funkcja Hubera z $\delta \leq 2$ dają o 1.1-1.3\,pp. więcej trafień niż MSE, dla każdego z 5 ziaren (tab.~\ref{tab:e01}). Im mniejszy próg, tym lepiej, ale poniżej 2\,\degC{} różnice mieszczą się w rozrzucie. Huber z $\delta = 8$ działa jak MSE, bo prawie wszystkie błędy są mniejsze od progu.
+
+Spodziewany koszt tej zmiany, czyli wyższe RMSE, nie wystąpił: na zbiorze walidacyjnym RMSE jest nawet niższe (3.22 wobec 3.27\,\degC). Na zbiorze uczącym jest odwrotnie (MAE 3.11, MSE 3.04). Sieć z MSE lepiej dopasowuje się więc do dużych błędów w danych uczących, ale na nowych danych to nie pomaga. Mniejsze jest też obciążenie, czyli skłonność do prognoz zbyt niskich.
+
+\paragraph{Wniosek.} H4 jest potwierdzona, a obawa o wzrost RMSE okazała się nieuzasadniona.
+
+% ------------------------------------------------------------------
+\subsection{E02: normalizacja wejść (H1)}
+
+\paragraph{Konfiguracja.} Zmieniamy normalizację cech pogodowych. Dodatkowy wariant dla temperatury standaryzuje per miasto jednocześnie wejścia i cel. Porównujemy go z wariantem z serii E04, który ma cel per miasto i wejścia globalne, więc nadal różni je tylko normalizacja wejść.
+
+\resulttable{E02: normalizacja wejść (5 ziaren).}{tab:e02}{report_e02}
+
+\paragraph{Wyniki.} Sama standaryzacja per miasto szkodzi: $-0.8$\,pp. trafień i $-0.006$ AUC (tab.~\ref{tab:e02}). Gdy cel też jest per miasto, wynik jest lepszy niż przy wejściach globalnych (54.6\% wobec 53.7\% w E04). Prawdopodobna przyczyna: standaryzacja per miasto usuwa z wejść informację o tym, czy miasto jest ciepłe, czy zimne. Przy celu globalnym sieć musi ją odtworzyć z kodu miasta, a przy celu per miasto nie jest ona potrzebna. Dla wiatru próg 6\,m/s jest bezwzględny, więc typowy poziom wiatru w mieście jest potrzebny zawsze.
+
+Bez normalizacji uczenie jest niestabilne (odchylenie 1.3\,pp.), a wyniki najsłabsze i nie lepsze od modeli liniowych. Min-max wypada dobrze dla temperatury, ale gorzej dla wiatru, więc nie ma jednej normalizacji najlepszej dla obu zadań.
+
+\paragraph{Wniosek.} H1 jest potwierdzona tylko częściowo: dla temperatury i tylko razem z celem w skali miasta.
+
+% ------------------------------------------------------------------
+\subsection{E03: kodowanie miasta (H2)}
+
+\paragraph{Konfiguracja.} Miasto kodujemy na trzy sposoby: wcale, dwiema liczbami (standaryzowane współrzędne geograficzne) i 36 liczbami (one-hot).
+
+\resulttable{E03: kod miasta (5 ziaren).}{tab:e03}{report_e03}
+
+\paragraph{Wyniki.} One-hot daje o 1.3\,pp. więcej trafień i o 0.017 wyższe AUC niż brak kodu, dla każdego ziarna (tab.~\ref{tab:e03}). Bez kodu miasta sieć nie jest lepsza od modeli liniowych, które ten kod dostają. Współrzędne są słabsze od one-hot w obu zadaniach, a dla wiatru nie dają prawie nic. Prawdopodobna przyczyna: wietrzność nie zmienia się płynnie z położeniem. W Ejlacie silny wiatr występuje w 62\% dni, a w Beer Szewie, 190\,km dalej, w 12\%. One-hot pozwala nauczyć się osobnej poprawki dla każdego miasta.
+
+\paragraph{Wniosek.} Pierwsza część H2 jest potwierdzona (kod miasta pomaga), druga nie (współrzędne nie dorównują one-hot).
+
+% ------------------------------------------------------------------
+\subsection{E04: kodowanie celu temperatury (H3)}
+
+\paragraph{Konfiguracja.} Sieć przewiduje temperaturę w skali globalnej (baza), zmianę temperatury od ostatniego dnia wejściowego albo temperaturę w skali miasta.
+
+\resulttable{E04: kodowanie celu temperatury (5 ziaren).}{tab:e04}{report_e04}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{report_target_curves.pdf}
+  \caption{Odsetek trafień na zbiorze walidacyjnym w kolejnych epokach: średnia i odchylenie z 20 ziaren (seria E08).}
+  \label{fig:targetcurves}
+\end{figure}
+
+\paragraph{Wyniki.} Przewidywanie zmiany daje o 1.1\,pp. więcej trafień, dla każdego z 5 ziaren, i niższe RMSE (tab.~\ref{tab:e04}). Najlepsza epoka przychodzi dwa razy wcześniej. Rys.~\ref{fig:targetcurves} pokazuje dlaczego: już po pierwszej epoce sieć trafia w ok. 51\% dni, czyli tyle co persistence. Prognoza zerowej zmiany to właśnie persistence, więc sieć od razu startuje z rozsądnego miejsca i uczy się tylko poprawki. Sieć przewidująca wartość musi najpierw odtworzyć cały poziom temperatury. Sam cel w skali miasta, przy wejściach globalnych, nie zmienia wyniku istotnie.
+
+\paragraph{Wniosek.} H3 jest potwierdzona.
+
+% ------------------------------------------------------------------
+\subsection{E05: opis trzech dni wejściowych (H5, H6)}
+
+\paragraph{Konfiguracja.} Trzy dni opisujemy pełnymi danymi (27 liczb), średnią i trendem każdej cechy (18 liczb), samą średnią (9 liczb) albo blokami dni o wspólnych wagach. Bloki mają enkoder 16-4, który daje mniej parametrów niż baza, czego wymaga H5, lub większy 16-8, który pokazuje, czy problemem jest zbyt krótki opis dnia.
+
+\resulttable{E05: opis trzech dni wejściowych (5 ziaren).}{tab:e05}{report_e05}
+
+\paragraph{Wyniki, agregacja.} Dla temperatury średnia i trend dają prawie tyle samo trafień co pełne dane, choć RMSE jest nieco wyższe (tab.~\ref{tab:e05}). Sama średnia traci 3.3\,pp. i spada do poziomu persistence, bo model bez trendu nie wie, czy ochładza się, czy ociepla. Dla wiatru oba skrócone opisy są równie dobre i tylko o 0.003 AUC słabsze od bazy, więc kierunek zmian pogody nie pomaga przewidzieć wiatru.
+
+\paragraph{Wyniki, bloki dni.} Bloki 16-4, z 9\% mniejszą liczbą parametrów, są słabsze w obu zadaniach. Dłuższy opis dnia zmniejsza stratę, ale nadal nie daje wyniku lepszego niż baza. Bloki wypadają gorzej także na zbiorze uczącym (RMSE 3.19 wobec 3.04\,\degC), więc przyczyną nie jest przeuczenie, tylko zbyt mała pojemność opisu dnia. Możliwe też, że przeszkadza samo założenie wspólnych wag: każdy dzień jest czytany tak samo, choć ostatni jest dla prognozy najważniejszy.
+
+\paragraph{Wniosek.} H5 nie jest potwierdzona. H6 jest potwierdzona dla temperatury, a dla wiatru trend nie ma znaczenia.
+
+% ------------------------------------------------------------------
+\subsection{E06: dzień pośredni (H7)}
+\label{sec:e06}
+
+\paragraph{Konfiguracja.} Porównujemy sieć bez dnia \win{X} z modelem dwuetapowym w trzech wariantach (rozdział~\ref{sec:variants}). Uczenie wymaga kompletnego dnia \win{X}, więc wszystkie warianty tej serii używają trochę mniejszego zbioru okien, a wynik bazy różni się nieco od innych serii.
+
+\resulttable{E06: dzień pośredni (5 ziaren). Ostatni wariant jest diagnostyczny.}{tab:e06}{report_e06}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{report_e06_errors.pdf}
+  \caption{E06: rozkład błędów temperatury bez dnia \win{X} i ze znajomością prawdziwego dnia \win{X}. Zielony pas to trafienia.}
+  \label{fig:e06}
+\end{figure}
+
+\paragraph{Wyniki.} Znajomość prawdziwego dnia \win{X} dałaby 70.7\% trafień i AUC 0.800 (tab.~\ref{tab:e06}, rys.~\ref{fig:e06}). Pominięcie tego dnia kosztuje więc ok. 17\,pp. trafień i 0.06 AUC, wielokrotnie więcej niż jakakolwiek różnica między naszymi modelami. Prognoza dnia \win{X} daje na 5 ziarnach tylko $+0.3$\,pp. trafień i najwyżej $+0.002$ AUC. Różnica jest bliska granicy rozrzutu, dlatego H7 oceniamy dopiero po powtórzeniu porównania na 20 ziarnach (rozdział~\ref{sec:e08}).
+
+% ------------------------------------------------------------------
+\subsection{E07: wspólny model dla obu zadań (H8)}
+
+\paragraph{Konfiguracja.} Jedna sieć przewiduje obie wielkości, a $\lambda$ ustala wagę kosztu wiatru. Na zbiorze walidacyjnym koszt wiatru jest ok. 5 razy większy niż koszt temperatury, więc składniki są równe przy $\lambda \approx 0.2$. Badamy pięć wartości po obu stronach tego punktu.
+
+\resulttable{E07: wspólny model (5 ziaren).}{tab:e07}{report_e07}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{report_e07.pdf}
+  \caption{E07: wyniki wspólnego modelu w zależności od wagi kosztu wiatru. Pas pomarańczowy to średnia i odchylenie dwóch osobnych modeli.}
+  \label{fig:e07}
+\end{figure}
+
+\paragraph{Wyniki.} Przy $\lambda = 0.3$ jedna sieć daje wyniki porównywalne z dwiema osobnymi, a ma o połowę mniej parametrów niż one razem (tab.~\ref{tab:e07}, rys.~\ref{fig:e07}). Wiatru jednak nie poprawia: najwyższe AUC różni się od osobnego modelu o 0.001. Waga $\lambda$ działa jak suwak między zadaniami. Za mała zaniedbuje wiatr (przy 0.03 AUC jest niższe niż w regresji logistycznej), a za duża temperaturę (przy 3 trafień jest mniej niż w regresji liniowej).
+
+\paragraph{Wniosek.} Główna część H8 jest potwierdzona, ale spodziewanej poprawy dla wiatru nie ma.
+
+% ------------------------------------------------------------------
+\subsection{E08: powtórzenie na 20 ziarnach (H9, H7)}
+\label{sec:e08}
+
+\paragraph{Konfiguracja.} Uczymy dla 20 ziaren konfigurację bazową, najważniejsze warianty temperatury z serii E01-E05 oraz warianty dnia \win{X} z serii E06. Do tych ostatnich dodajemy \textbf{sieć kontrolną}: ma budowę modelu dwuetapowego, ale jej koszt nie obejmuje dnia \win{X}. Pokazuje, ile daje sama większa sieć.
+
+\paragraph{Rozrzut między ziarnami.} W każdej serii poza E06 różnica między najlepszym i najgorszym wariantem jest większa niż rozrzut między ziarnami (tab.~\ref{tab:h9}). Pojedyncze uczenie nie wystarcza jednak do porównań: najlepsze i najgorsze ziarno konfiguracji bazowej różnią się o 2.7\,pp. (52.2\% i 54.8\%), czyli bardziej niż większość wariantów. Różnica dwóch średnich z 5 ziaren ma błąd standardowy ok. 0.37\,pp., więc pewne są dopiero różnice od ok. 0.7\,pp.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Różnica między najlepszym i najgorszym wariantem serii (średnie z 5 ziaren) na tle rozrzutu między ziarnami.}
+  \label{tab:h9}
+  \small
+  \begin{tabular}{lrr}
+    \toprule
+    Seria & Trafienia [pp.] & AUC \\
+    \midrule
+    E01, funkcja kosztu & 1.3 & - \\
+    E02, normalizacja & 2.5 & 0.019 \\
+    E03, kod miasta & 1.3 & 0.017 \\
+    E04, cel temperatury & 1.1 & - \\
+    E05, opis trzech dni & 3.5 & 0.008 \\
+    E06, dzień \win{X} (bez wariantu diagnostycznego) & 0.3 & 0.001 \\
+    E07, wspólny model & 1.9 & 0.022 \\
+    \midrule
+    Odchylenie między ziarnami (konfiguracja bazowa) & 0.58 & 0.0013 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Warianty temperatury.} Każdy wariant porównujemy z bazą dla tego samego ziarna (tab.~\ref{tab:e08temp}, rys.~\ref{fig:e08}). MAE i cel jako zmiana wygrywają dla wszystkich 20 ziaren, a wejścia i cel per miasto dla 18. Oceny hipotez H1-H6 się nie zmieniają. Widać za to, jak łatwo pomylić się przy 5 ziarnach: średnia i trend wypadła tam o 0.2\,pp. lepiej od bazy, a na 20 ziarnach o 0.3\,pp. gorzej.
+
+\resulttable{E08: warianty temperatury na 20 ziarnach. Różnica trafień względem bazy [pp.] jest podana z błędem standardowym. Ostatnia kolumna: dla ilu ziaren wariant jest lepszy.}{tab:e08temp}{report_e08_key_variants}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{report_e08.pdf}
+  \caption{E08: odsetek trafień dla każdego z 20 ziaren (małe punkty) oraz średnia i odchylenie (duży punkt z odcinkiem). Konfiguracja bazowa jest pomarańczowa, a linia przerywana to regresja liniowa.}
+  \label{fig:e08}
+\end{figure}
+
+\paragraph{Dzień pośredni.} Na 20 ziarnach dodatkowe uczenie na dniu \win{X} daje małą, ale powtarzalną poprawę: ok. 0.6\,pp. trafień i najwyżej 0.002 AUC (tab.~\ref{tab:e08x}). Nie wynika ona z większej sieci, bo sieć kontrolna nie jest istotnie lepsza od bazy, a dla wiatru jest nawet nieco gorsza.
+
+\begin{table}[htbp]
+  \centering
+  \caption{E08: dzień pośredni na 20 ziarnach. Różnice względem bazy są podane z błędem standardowym.}
+  \label{tab:e08x}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \input{tables/report_e08_skipped_day.tex}
+\end{table}
+
+Argument z H7 był więc słuszny tylko częściowo. Prognoza dnia \win{X} rzeczywiście nie wnosi nowych danych wejściowych, ale prawdziwe wartości tego dnia są w uczeniu dodatkowym sygnałem. Prawdopodobnie podpowiada on sieci, jakie cechy pogody warto rozpoznawać. Zysk jest niewielki, ok. 4\% z 17\,pp., które dałaby znajomość tego dnia.
+
+\paragraph{Wniosek.} H9 jest potwierdzona, z zastrzeżeniem, że małe różnice wymagają 20 ziaren. H7 nie jest potwierdzona: poprawa jest mała, ale istotna.
+
+% ------------------------------------------------------------------
+\subsection{E16: łączenie ulepszeń}
+\label{sec:e16}
+
+\paragraph{Konfiguracja.} Cztery zmiany poprawiły prognozę temperatury: MAE (E01), skale per miasto (E02), cel jako zmiana (E04) i uczenie na dniu \win{X} (E06). Sprawdzamy, czy ich zyski się sumują. Badamy wszystkie 16 połączeń po 20 ziaren: dwa koszty, cztery zestawy skal wejść i celu oraz uczenie na dniu \win{X} (zamrożone) lub bez niego. Dla wiatru takiej serii nie ma, bo tylko uczenie na dniu \win{X} dało poprawę.
+
+\resulttable{E16: trafienia [\%] dla wszystkich połączeń (20 ziaren).}{tab:e16}{report_e16}
+
+\paragraph{Wyniki.} Zyski z MAE, celu jako zmiana i dnia \win{X} prawie w całości się sumują (tab.~\ref{tab:e16}): razem dają $+2.8$\,pp., a suma osobnych zysków to 3.2\,pp. Skale per miasto nie dodają się do celu jako zmiana, a razem z nim dają nawet mniej niż sam cel jako zmiana. Prawdopodobnie obie zmiany robią to samo, czyli usuwają różnice poziomu temperatury między miastami.
+
+% ------------------------------------------------------------------
+\subsection{Podsumowanie hipotez}
+
+Oceny wszystkich hipotez zawiera tab.~\ref{tab:hypotheses}. Dla temperatury każda z czterech skutecznych zmian daje ok. 0.6-1.3\,pp. Dla wiatru żaden wariant nie jest wyraźnie lepszy od bazowego: najlepsze kończą przy AUC 0.739-0.741.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Ocena hipotez. Różnice trafień pochodzą z 20 ziaren, jeśli dane porównanie powtórzyliśmy w serii E08, a w przeciwnym razie z 5 ziaren.}
+  \label{tab:hypotheses}
+  \small
+  \begin{tabularx}{\textwidth}{llY}
+    \toprule
+    Hipoteza & Ocena & Uzasadnienie \\
+    \midrule
+    H1, skale per miasto & częściowo & tylko dla temperatury i tylko razem z celem per miasto (+1.0\,pp.) \\
+    H2, kod miasta & częściowo & one-hot pomaga (+1.3\,pp., +0.017 AUC), ale współrzędne są od niego słabsze ($-0.8$\,pp., $-0.015$ AUC) \\
+    H3, cel jako zmiana & potwierdzona & +1.2\,pp. \\
+    H4, MAE i Huber & potwierdzona & +1.3\,pp. dla MAE, bez spodziewanego wzrostu RMSE \\
+    H5, bloki dni & niepotwierdzona & przy mniejszej liczbie parametrów gorsze w obu zadaniach ($-0.7$\,pp., $-0.008$ AUC) \\
+    H6, średnia i trend & potwierdzona & dla temperatury: $-0.3$\,pp. ze średnią i trendem, $-3.3$\,pp. z samą średnią. Dla wiatru trend nie ma znaczenia \\
+    H7, dzień \win{X} nie pomaga & niepotwierdzona & poprawa jest mała, ale powtarzalna (+0.6\,pp., do +0.002 AUC) \\
+    H8, wspólny model & potwierdzona & dla $\lambda = 0.3$, przy połowie parametrów. Wiatr się nie poprawia \\
+    H9, rozrzut między ziarnami & potwierdzona & mniejszy niż różnice w seriach, ale 5 ziaren nie rozstrzyga różnic poniżej ok. 0.7\,pp. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

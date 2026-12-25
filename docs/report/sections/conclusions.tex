@@ -1,0 +1,25 @@
+\section{Podsumowanie i wnioski}
+\label{sec:conclusions}
+
+Model końcowy, średnia 20 sieci dwuetapowych, trafia na zbiorze testowym w 57.9\% dni z dokładnością do 2\,\degC{} i osiąga AUC 0.740 dla silnego wiatru. Jest lepszy od wszystkich punktów odniesienia, w tym od regresji liniowej dopasowanej osobno do każdego miasta (55.2\%) i regresji logistycznej (0.717). Z dziewięciu hipotez pięć potwierdziliśmy (H3, H4, H6 dla temperatury, H8, H9), dwie częściowo (H1, H2), a dwóch nie (H5, H7).
+
+\subsection{Wnioski}
+
+\begin{enumerate}
+  \item \textbf{Sposób postawienia zadania liczy się bardziej niż budowa sieci.} Najwięcej dały koszt MAE i przewidywanie zmiany zamiast wartości, które nie wymagają ani jednego dodatkowego parametru. Bloki dni i wspólny model nie poprawiły wyników, a model dwuetapowy dał zysk o połowę mniejszy, przy dwukrotnie większej liczbie parametrów.
+  \item \textbf{Koszt powinien odpowiadać mierze.} Odsetek trafień nie rozróżnia dużych i bardzo dużych błędów, więc lepiej pasuje do niego MAE niż MSE.
+  \item \textbf{Małe zyski się sumują, ale nie zawsze.} Zyski z MAE, celu jako zmiana i uczenia na dniu \win{X} prawie się dodają. Skale per miasto w połączeniu z celem jako zmiana już nie pomagają, bo oba zabiegi usuwają tę samą różnicę.
+  \item \textbf{Uśrednianie sieci to pewny zysk}: +1.4\,pp. trafień i +0.009 AUC, a dla wiatru więcej niż wszystkie zmiany konfiguracji razem.
+  \item \textbf{Prosty model bywa trudnym przeciwnikiem.} Regresja liniowa per miasto wygrywała z każdą pojedynczą zmianą sieci. Bez tego porównania uznalibyśmy konfigurację bazową za lepszą, niż jest.
+  \item \textbf{Jedno uczenie to za mało.} Dwa ziarna tej samej konfiguracji potrafią różnić się o 2.7\,pp., a ocena H7 wyjaśniła się dopiero przy 20 ziarnach.
+  \item \textbf{Granicę wyznaczają dane, a nie sieć.} Znajomość pominiętego dnia dałaby ok. 17\,pp. trafień, a błąd w mieście prawie w całości wynika ze zmienności jego pogody.
+\end{enumerate}
+
+\subsection{Ograniczenia i możliwe dalsze kroki}
+
+\begin{itemize}
+  \item \textbf{Jeden rok walidacji i jeden rok testu.} Inny rok mógłby dać inne różnice. Pokazałaby to walidacja na kilku latach. Ten sam zbiór walidacyjny służy też do early stopping i do porównań, więc wyniki na nim są lekko zawyżone, ale dla wszystkich wariantów podobnie.
+  \item \textbf{Dane jednego miasta.} Błędy w bliskich miastach są silnie skorelowane, a fronty przesuwają się między nimi. Pogoda z miast położonych na zachód mogłaby zapowiadać zmianę, której dziś sieć nie widzi. To naszym zdaniem najbardziej obiecujący kierunek.
+  \item \textbf{Zmiana charakteru pomiarów wiatru.} Można uczyć sieć tylko na danych od lipca 2015 roku albo nadać większą wagę najnowszym danym.
+  \item \textbf{Niezbadane elementy budowy i uczenia}: funkcja aktywacji, liczba i rozmiar warstw, inicjalizacja, ważenie klas oraz porównanie Adama z SGD i momentum.
+\end{itemize}

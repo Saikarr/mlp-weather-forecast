@@ -1,0 +1,82 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{flafter}
+\usepackage[section]{placeins}
+\usepackage{multicol}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,babel}
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\usepackage[hidelinks]{hyperref}
+
+\addbibresource{references.bib}
+\renewcommand*{\bibfont}{\small}
+\setlength{\bibitemsep}{2pt}
+\graphicspath{{figures/}}
+
+\newcommand{\degC}{\ensuremath{^{\circ}\mathrm{C}}}
+\newcommand{\win}[1]{\texttt{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\setlist{itemsep=2pt,topsep=4pt}
+
+% Keep figures and tables close to the text that describes them.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{totalnumber}{5}
+\emergencystretch=1.5em
+
+% Table with the results of one experiment: caption, label, file.
+\newcommand{\resulttable}[3]{%
+  \begin{table}[htbp]
+    \centering
+    \caption{#1}
+    \label{#2}
+    \small
+    \input{tables/#3.tex}
+  \end{table}}
+
+\title{Predykcja pogody z wykorzystaniem sieci MLP\\[4pt]\large Raport końcowy}
+\author{Marcin Falkowski \and Antoni Kingston}
+\date{styczeń 2027}
+
+\begin{document}
+
+\maketitle
+
+\input{sections/abstract}
+
+\begin{multicols}{2}
+  \small
+  \tableofcontents
+\end{multicols}
+\clearpage
+
+\input{sections/introduction}
+\input{sections/data}
+\input{sections/evaluation}
+\input{sections/network}
+\input{sections/training}
+\input{sections/hypotheses}
+\input{sections/experiments}
+\input{sections/final}
+\input{sections/errors}
+\input{sections/conclusions}
+
+\printbibliography[heading=bibintoc,title={Bibliografia}]
+
+\end{document}

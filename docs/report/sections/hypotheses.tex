@@ -1,0 +1,16 @@
+\section{Hipotezy badawcze}
+\label{sec:hypotheses}
+
+Hipotezy sformułowaliśmy w konspekcie, przed uczeniem jakiejkolwiek sieci. Podajemy je w niezmienionej treści. H1-H3 dotyczą kodowania danych, H4 funkcji kosztu, H5 architektury, H6 agregacji wejść, H7 dnia pośredniego, H8 modelu wspólnego, a H9 wiarygodności porównań.
+
+\begin{description}[font=\normalfont\bfseries]
+  \item[H1.] Standaryzacja cech osobno dla każdego miasta daje wyższy odsetek trafień niż standaryzacja globalna, ponieważ usuwa różnice klimatyczne między miastami i pozwala sieci skupić się na zmianach pogody.
+  \item[H2.] Jawne kodowanie miasta poprawia wyniki względem braku kodowania. Kodowanie współrzędnymi geograficznymi daje wynik porównywalny z kodowaniem one-hot przy znacznie mniejszej liczbie wejść.
+  \item[H3.] Przewidywanie zmiany temperatury względem ostatniego dnia wejściowego daje wyższy odsetek trafień niż przewidywanie wartości bezwzględnej.
+  \item[H4.] Uczenie z funkcją Hubera lub MAE daje wyższy odsetek trafień niż MSE, ponieważ te funkcje są mniej wrażliwe na wartości odstające i lepiej odpowiadają mierze trafień. Ceną może być nieco wyższe RMSE.
+  \item[H5.] Model z blokami dni o wspólnych wagach osiąga wynik porównywalny lub lepszy niż MLP na spłaszczonym wejściu, przy mniejszej liczbie parametrów.
+  \item[H6.] Agregacja okna do średniej i trendu każdej cechy (różnicy między ostatnim i pierwszym dniem wejściowym) zmniejsza liczbę wejść pogodowych z 27 do 18 bez istotnej utraty jakości. Pominięcie trendu (sama średnia, 9 wejść) wyraźnie pogarsza wyniki, ponieważ gubi kierunek zmian pogody.
+  \item[H7.] Użycie predykcji dla dnia \win{X} jako dodatkowego wejścia nie poprawia istotnie predykcji dnia \win{O}, ponieważ predykcja \win{X} jest funkcją tych samych danych wejściowych. Wariant diagnostyczny z prawdziwymi wartościami dnia \win{X} (niedozwolony w docelowym rozwiązaniu) pokaże górne ograniczenie możliwej poprawy.
+  \item[H8.] Model wspólny dla obu zadań daje wyniki porównywalne z osobnymi modelami, a dla wiatru może je poprawić dzięki wspólnej reprezentacji.
+  \item[H9.] Rozrzut wyników między uruchomieniami z różnymi ziarnami losowymi jest mniejszy niż różnice między najlepszymi i najgorszymi wariantami w seriach E01-E07, więc wnioski z porównań są wiarygodne.
+\end{description}

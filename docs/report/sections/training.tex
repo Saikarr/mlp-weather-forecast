@@ -1,0 +1,76 @@
+\section{Metody uczenia}
+\label{sec:training}
+
+Uczenie to szukanie wag $\theta$, dla których średni koszt $J(\theta)$ na zbiorze uczącym jest jak najmniejszy. Zaczynamy od wag losowych i wielokrotnie poprawiamy je małymi krokami. Każdy krok ma cztery części: przejście w przód (prognoza), obliczenie kosztu, przejście wstecz (gradient) i zmianę wag przez optymalizator.
+
+\subsection{Propagacja wsteczna}
+
+Propagacja wsteczna \cite{rumelhart1986learning} oblicza pochodne kosztu względem wszystkich wag jednym przejściem od wyjścia do wejścia sieci, korzystając z reguły łańcuchowej. Oznaczmy przez $\boldsymbol{\delta}^{(l)} = \partial L / \partial \mathbf{z}^{(l)}$ błąd warstwy $l$ sieci ze wzoru~(\ref{eq:mlp}). Błąd na wyjściu to pochodna kosztu z rozdziału~\ref{sec:losses}. Do poprzedniej warstwy przechodzi on przez te same wagi, którymi sygnał szedł w przód, i przez pochodną aktywacji, a z błędu warstwy wynikają od razu gradienty jej wag:
+\begin{equation}
+  \boldsymbol{\delta}^{(l)} = \left(\mathbf{W}^{(l+1)}\right)^{\top} \boldsymbol{\delta}^{(l+1)} \odot f'\left(\mathbf{z}^{(l)}\right), \qquad
+  \frac{\partial L}{\partial \mathbf{W}^{(l)}} = \boldsymbol{\delta}^{(l)} \left(\mathbf{h}^{(l-1)}\right)^{\top}, \qquad
+  \frac{\partial L}{\partial \mathbf{b}^{(l)}} = \boldsymbol{\delta}^{(l)},
+\end{equation}
+gdzie $\odot$ to mnożenie element po elemencie. Dla ReLU pochodna wynosi 1 dla neuronu aktywnego i 0 dla nieaktywnego. W blokach dni gradient enkodera jest sumą gradientów z trzech dni, a w modelu wspólnym do warstw ukrytych dociera suma błędów z obu wyjść, z wagami $1$ i $\lambda$.
+
+\subsection{SGD i momentum}
+
+Najprostsza metoda zmienia wagi w kierunku przeciwnym do gradientu $\mathbf{g}_t$ ze współczynnikiem uczenia $\eta$:
+\begin{equation}
+  \label{eq:sgd}
+  \theta_{t+1} = \theta_t - \eta\, \mathbf{g}_t.
+\end{equation}
+W stochastycznym spadku wzdłuż gradientu (SGD) \cite{robbins1951stochastic} gradient liczymy nie z całego zbioru, tylko z \textbf{mini-batcha}, czyli małej losowej grupy okien. Taki gradient jest zaszumiony, ale średnio wskazuje właściwy kierunek, a krok jest wielokrotnie tańszy. Używamy batcha 256 okien. W każdej epoce losowo ustawiamy kolejność okien i używamy każdego dokładnie raz, co daje 146 kroków.
+
+SGD ma dwie słabości. W wąskich dolinach funkcji kosztu odbija się od ścian zamiast iść wzdłuż dna, a długość kroku $\eta$ jest wspólna dla wszystkich wag, choć ich gradienty mogą różnić się o rzędy wielkości. Pierwszą usuwa \textbf{momentum} \cite{polyak1964some}, które idzie za wygładzoną historią gradientów:
+\begin{equation}
+  \mathbf{v}_t = \mu\, \mathbf{v}_{t-1} + \mathbf{g}_t, \qquad
+  \theta_{t+1} = \theta_t - \eta\, \mathbf{v}_t.
+\end{equation}
+Składowe, które ciągle zmieniają znak, znoszą się, a te o stałym kierunku się sumują. Dla typowego $\mu = 0.9$ krok przy stałym gradiencie rośnie do dziesięciu razy względem SGD.
+
+\subsection{Adam}
+\label{sec:adam}
+
+Wszystkie sieci w tej pracy uczy \textbf{Adam} \cite{kingma2015adam}, który łączy momentum z osobną skalą kroku dla każdej wagi. W kroku $t$ aktualizuje dwie średnie kroczące, gradientu i jego kwadratu:
+\begin{equation}
+  \mathbf{m}_t = \beta_1 \mathbf{m}_{t-1} + (1 - \beta_1)\, \mathbf{g}_t, \qquad
+  \mathbf{v}_t = \beta_2 \mathbf{v}_{t-1} + (1 - \beta_2)\, \mathbf{g}_t^{2}.
+\end{equation}
+Pierwsza jest odpowiednikiem momentum, a druga mówi, jak duże gradienty ma zwykle dana waga. Obie zaczynają od zera, więc na początku są zaniżone. Usuwa to korekta, po której następuje zmiana wag:
+\begin{equation}
+  \hat{\mathbf{m}}_t = \frac{\mathbf{m}_t}{1 - \beta_1^{t}}, \qquad
+  \hat{\mathbf{v}}_t = \frac{\mathbf{v}_t}{1 - \beta_2^{t}}, \qquad
+  \theta_{t+1} = \theta_t - \eta\, \frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t} + \epsilon}.
+\end{equation}
+Wszystkie działania są element po elemencie. Gdy gradient wagi ma od wielu kroków ten sam znak, iloraz jest bliski $\pm 1$ i waga zmienia się o ok. $\eta$. Gdy znak ciągle się zmienia, krok jest mały. Długość kroku jest więc w przybliżeniu ograniczona przez $\eta$, a pomnożenie kosztu przez stałą prawie nie zmienia uczenia. Dzięki temu koszty o różnych skalach (MSE, MAE, Huber, BCE) można porównywać przy tym samym $\eta$.
+
+Używamy wartości domyślnych z oryginalnej pracy. $\beta_1 = 0.9$ oznacza, że średnia gradientu obejmuje w przybliżeniu 10 ostatnich kroków, $\beta_2 = 0.999$ daje pamięć ok. 1000 kroków, bo skala gradientu powinna zmieniać się wolno, a $\epsilon = 10^{-8}$ chroni przed dzieleniem przez zero. Dobieraliśmy tylko $\eta$.
+
+Adama wybraliśmy z dwóch powodów. Wejście one-hot danego miasta jest niezerowe tylko w ok. jednym oknie na 36, więc wagi miast dostają dużo mniejsze gradienty niż wagi cech pogodowych i przy wspólnym kroku uczyłyby się znacznie wolniej. Poza tym te same ustawienia muszą działać dla wielu wariantów o różnych kosztach, skalach wejść i budowie. Nie sprawdzaliśmy eksperymentalnie, czy SGD lub momentum dałyby podobny wynik.
+
+\subsection{Dobór współczynnika uczenia}
+\label{sec:learningrate}
+
+Przed właściwymi eksperymentami porównaliśmy na sieciach bazowych trzy wartości $\eta$, w tym $10^{-3}$ zaproponowane w konspekcie (tab.~\ref{tab:learningrate}). Średnie wyniki są praktycznie równe, ale przy $3 \cdot 10^{-4}$ rozrzut między ziarnami jest o połowę mniejszy niż przy $10^{-3}$. Przy $10^{-4}$ nie maleje już dalej, a uczenie trwa ponad dwa razy dłużej. Mały rozrzut pozwala wykryć małe różnice między wariantami, dlatego we wszystkich eksperymentach używamy $\eta = 3 \cdot 10^{-4}$. Wyjątkiem są modele liniowe z serii E00, które uczymy z $10^{-3}$: z mniejszym krokiem dają te same wyniki po 2-3 razy większej liczbie epok.
+
+\resulttable{Wpływ współczynnika uczenia na sieci bazowe (zbiór walidacyjny, 5 ziaren). Epoka to średni numer najlepszej epoki dla temperatury i wiatru.}{tab:learningrate}{report_learning_rate}
+
+\subsection{Early stopping}
+\label{sec:earlystopping}
+
+Koszt na zbiorze uczącym maleje przez całe uczenie, ale od pewnego momentu sieć dopasowuje się do przypadkowych szczegółów i na nowych danych wypada coraz gorzej (rys.~\ref{fig:basecurves}). Early stopping \cite{prechelt1998early} po każdej epoce liczy koszt na zbiorze walidacyjnym i zapamiętuje wagi z najlepszej epoki. Gdy koszt nie poprawi się przez 15 kolejnych epok, kończymy uczenie i przywracamy te wagi. Limitu 200 epok nie osiągnęła żadna sieć.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{report_base_curves.pdf}
+  \caption{Przebieg uczenia sieci bazowych: średnia i odchylenie z 20 ziaren, do ostatniej epoki osiągniętej przez wszystkie ziarna.}
+  \label{fig:basecurves}
+\end{figure}
+
+Zamiast kosztu można śledzić miarę główną. Oba kryteria okazały się równie dobre (53.7\% i 53.6\% trafień, AUC 0.734 w obu przypadkach, gdy epokę wybieramy na jednej połowie zbioru walidacyjnego, a wynik mierzymy na drugiej). Wybraliśmy koszt, bo w modelu wspólnym nie ma jednej miary głównej. Early stopping jest jedyną metodą regularyzacji w tej pracy.
+
+\subsection{Ponowne uczenie i uśrednianie sieci}
+\label{sec:ensemble}
+
+Dwie metody stosujemy tylko w modelu końcowym. \textbf{Ponowne uczenie}: zbiór walidacyjny służy do wyboru epoki, więc sieć nie uczy się na najnowszym roku danych. Po ustaleniu liczby epok uczymy ją od nowa na zbiorach uczącym i walidacyjnym razem, przez tyle samo epok. Próba na latach przesuniętych o rok wstecz, bez zbioru testowego, dała +1.9\,pp. trafień i +0.006 AUC. \textbf{Uśrednianie}: sieci uczone z różnymi ziarnami mają podobną jakość, ale mylą się trochę inaczej, więc w średniej ich prognoz przypadkowe części błędów częściowo się znoszą \cite{hansen1990neural}. Uśredniamy prognozy 20 sieci.
